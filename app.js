@@ -78,6 +78,61 @@ const SESSION_KEY = "eduneers_shared_session";
 const IDTOKEN_KEY = "eduneers_id_token_fallback";
 const CACHE_KEY = "eduneers_dashboard_me_cache";
 const TAB_KEY = "eduneers_dashboard_tab";
+/* مفاتيح الثيم بتاعة باقي مواقع Eduneers على نفس الدومين:
+   المالك eduneers_owner_theme والدرجات gk-theme، فالاختيار هنا
+   يمشي هناك والعكس. الافتراضي الغامق. */
+const THEME_KEYS = ["eduneers_owner_theme", "gk-theme", "eduneers_dashboard_theme"];
+function currentTheme() {
+  return document.documentElement.dataset.theme === "light" ? "light" : "dark";
+}
+function applyTheme(theme, save = true) {
+  const next = theme === "light" ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  document.documentElement.dataset.bsTheme = next;
+  document.documentElement.style.background = next === "light" ? "#f4f6fb" : "#0c1118";
+  const meta = document.getElementById("themeColorMeta");
+  if (meta) meta.setAttribute("content", next === "light" ? "#ffffff" : "#0c1118");
+  const btn = document.getElementById("themeBtn");
+  if (btn) {
+    btn.title = next === "dark" ? "الوضع الفاتح" : "الوضع الغامق";
+    btn.setAttribute("aria-label",
+      next === "dark" ? "التحويل للوضع الفاتح" : "التحويل للوضع الغامق");
+    btn.setAttribute("aria-pressed", next === "dark" ? "true" : "false");
+  }
+  if (save) {
+    try { THEME_KEYS.forEach((k) => localStorage.setItem(k, next)); } catch (e) {}
+  }
+}
+function toggleTheme() {
+  applyTheme(currentTheme() === "dark" ? "light" : "dark");
+}
+applyTheme(currentTheme(), false);
+document.getElementById("themeBtn").addEventListener("click", toggleTheme);
+document.getElementById("sideThemeBtn").addEventListener("click", toggleTheme);
+
+/* تثبيت على الشاشة الرئيسية لما المتصفح يعرضه */
+let installPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  document.getElementById("installBtn").hidden = false;
+  document.getElementById("sideInstallBtn").hidden = false;
+});
+async function runInstall() {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  try { await installPrompt.userChoice; } catch (e) {}
+  installPrompt = null;
+  document.getElementById("installBtn").hidden = true;
+  document.getElementById("sideInstallBtn").hidden = true;
+}
+document.getElementById("installBtn").addEventListener("click", runInstall);
+document.getElementById("sideInstallBtn").addEventListener("click", runInstall);
+window.addEventListener("appinstalled", () => {
+  installPrompt = null;
+  document.getElementById("installBtn").hidden = true;
+  document.getElementById("sideInstallBtn").hidden = true;
+});
 
 const $ = (id) => document.getElementById(id);
 const state = {
@@ -132,7 +187,6 @@ function backendUrl() {
 function show(view) {
   ["setupView", "loginView", "deniedView", "appView"].forEach((v) => { $(v).hidden = v !== view; });
   $("mainTabs").hidden = view !== "appView";
-  $("menuBtn").hidden = view !== "appView";
 }
 function openSetup() {
   $("backendUrlInput").value = backendUrl();
@@ -447,6 +501,9 @@ async function loadReps() {
   }
 }
 $("refreshRepsBtn").addEventListener("click", loadReps);
+$("refreshTraineesBtn").addEventListener("click", loadReps);
+$("refreshCoordBtn").addEventListener("click", loadReps);
+$("refreshCadreBtn").addEventListener("click", loadReps);
 
 function applyDashData(data) {
   if (Array.isArray(data.universities)) {
@@ -870,8 +927,14 @@ function renderGroupBlocks() {
     btn.addEventListener("click", () => {
       if (btn.dataset.kind === "trainees") openTraineeGroup(btn.dataset.group);
       else {
-        showOk("شيت الكوردينتور والكوادر لسه ما وصلش. اربط لينكه من فوق، " +
-          "وبعد ما نشوف أعمدته هنفعّل بلوكات Group " + btn.dataset.group + ".");
+        const kind = btn.dataset.kind === "coordinators" ? "Coord" : "Cadre";
+        const box = $("staffLinkBox" + kind);
+        if (box.hidden) $("toggleStaffLink" + kind).click();
+        showOk(state.links.staff
+          ? "الشيت مربوط، وبلوكات Group " + btn.dataset.group +
+            " هتتفعّل أول ما نشوف شكل أعمدة الشيت ونثبتها."
+          : "شيت الكوردينتور والكوادر لسه ما وصلش. اربط لينكه من فوق، " +
+            "وبعد ما نشوف أعمدته هنفعّل بلوكات Group " + btn.dataset.group + ".");
         window.scrollTo({ top: 0, behavior: "smooth" });
       }
     }));
@@ -969,6 +1032,10 @@ if (menuBtn) {
 
 /* تزامن فوري للدخول والخروج بين مواقع Eduneers كلها */
 window.addEventListener('storage', (e) => {
+  if (THEME_KEYS.includes(e.key) && (e.newValue === "light" || e.newValue === "dark")) {
+    applyTheme(e.newValue, false);
+    return;
+  }
   if (e.key !== 'eduneers_shared_session') return;
   location.reload();
 });
