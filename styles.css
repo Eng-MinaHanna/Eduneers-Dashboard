@@ -686,3 +686,8 @@ body.sidebar-open{overflow:hidden}
   gap:12px;flex-wrap:wrap;line-height:1.8}
 #appError[hidden]{display:none !important}
 #appRetryBtn{flex:none}
+
+/* الخلفية الغامقة مالية الشاشة كلها في كل الحالات */
+html{background:#0c1118 !important;min-height:100%}
+body,body:not(.dark):not(.dark-mode){background:#0c1118 !important;color:#e9eff5 !important;
+  min-height:100dvh !important;background-attachment:fixed !important}
