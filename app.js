@@ -1,0 +1,779 @@
+/* ترحيل جلسة قديمة للمفتاح المشترك */
+try {
+  if (!localStorage.getItem('eduneers_shared_session')) {
+    for (const k of ['eduneers_grades_session','eduneers_attendance_session','eduneers_session_token']) {
+      const v = localStorage.getItem(k);
+      if (v) { localStorage.setItem('eduneers_shared_session', v); break; }
+    }
+  }
+} catch (e) {}
+/* eduneers_session_migrate */
+
+/* شريط تحميل حقيقي بالحالة لحد ما يظهر تم */
+let loadTimer = null, loadPct = 0;
+function loadStart(text) {
+  const bar = document.getElementById('loadBar');
+  if (!bar) return;
+  bar.hidden = false;
+  bar.classList.remove('done', 'fail');
+  document.getElementById('loadBarText').textContent = '⏳ ' + text;
+  loadPct = 8;
+  document.getElementById('loadBarFill').style.width = loadPct + '%';
+  clearInterval(loadTimer);
+  loadTimer = setInterval(() => {
+    loadPct = Math.min(90, loadPct + Math.max(1, (92 - loadPct) * 0.08));
+    document.getElementById('loadBarFill').style.width = loadPct + '%';
+  }, 220);
+}
+function loadDone(text) {
+  const bar = document.getElementById('loadBar');
+  if (!bar) return;
+  clearInterval(loadTimer);
+  bar.classList.add('done');
+  document.getElementById('loadBarFill').style.width = '100%';
+  document.getElementById('loadBarText').textContent = '✅ تم — ' + text;
+  setTimeout(() => { bar.hidden = true; }, 1800);
+}
+function loadFail(text) {
+  const bar = document.getElementById('loadBar');
+  if (!bar) return;
+  clearInterval(loadTimer);
+  bar.classList.add('fail');
+  document.getElementById('loadBarFill').style.width = '100%';
+  document.getElementById('loadBarText').textContent = '❗ ' + text;
+  setTimeout(() => { bar.hidden = true; }, 3500);
+}
+const LOAD_LABELS = {
+  login: 'تسجيل الدخول', me: 'التأكد من حسابك', logout: 'تسجيل الخروج',
+  dashReps: 'تحميل المناديب من الشيت', dashRepSave: 'حفظ المندوب في الشيت',
+  dashRepDelete: 'حذف المندوب من الشيت', dashAddUniversity: 'إضافة الجامعة في الشيت',
+  dashUniversitySave: 'حفظ تعديل الجامعة', dashSetLink: 'حفظ ربط الشيت',
+};
+async function api(action, payload = {}) {
+  const label = LOAD_LABELS[action] || action;
+  loadStart(label + '…');
+  try {
+    const out = await apiRaw(action, payload);
+    loadDone(label);
+    return out;
+  } catch (e) {
+    loadFail(label + ': ' + e.message);
+    throw e;
+  }
+}
+
+"use strict";
+/* داش بورد Eduneers الخاصة بالمالك.
+   نفس تسجيل دخول المنظومة ونفس الجلسة المشتركة مع مواقع الدرجات والحضور
+   والمالك، لكن البيانات هنا للمالك بس والمنع من السيرفر نفسه.
+   أرقام الفون مش في الكود: بتتقرأ حياً من الشيتات عن طريق الـBackend. */
+
+const CFG = window.EDUNEERS_DASHBOARD_CONFIG || {};
+const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+const BACKEND_KEY = "eduneers_backend_url";
+const SESSION_KEY = "eduneers_shared_session";
+const IDTOKEN_KEY = "eduneers_id_token_fallback";
+const CACHE_KEY = "eduneers_dashboard_me_cache";
+const TAB_KEY = "eduneers_dashboard_tab";
+
+const $ = (id) => document.getElementById(id);
+const state = {
+  idToken: null, sessionToken: null, me: null,
+  universities: [], links: { trainees: {}, staff: "" },
+  currentUni: null, currentYear: null, currentTraineeGroup: null,
+  tab: "reps",
+};
+
+function esc(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+/* ---------- الجلسة المشتركة ---------- */
+function saveSession(token) {
+  state.sessionToken = token || null;
+  if (token) localStorage.setItem(SESSION_KEY, token);
+  else localStorage.removeItem(SESSION_KEY);
+}
+function saveIdTokenFallback(token) {
+  if (token) localStorage.setItem(IDTOKEN_KEY, token);
+  else localStorage.removeItem(IDTOKEN_KEY);
+}
+function clearStoredAuth() {
+  saveSession(null);
+  saveIdTokenFallback(null);
+  state.idToken = null;
+}
+function idTokenAlive(token) {
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return payload.exp && payload.exp * 1000 > Date.now() + 30000;
+  } catch (e) { return false; }
+}
+/* كاش الهوية بس عشان الدخول الفوري من غير وميض شاشة دخول.
+   بيانات المناديب وأرقامهم مش بتتخزن في المتصفح. */
+function saveCache() {
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify({ me: state.me })); } catch (e) {}
+}
+function readCache() {
+  try { return JSON.parse(localStorage.getItem(CACHE_KEY) || "null"); }
+  catch (e) { return null; }
+}
+function clearCache() { localStorage.removeItem(CACHE_KEY); }
+
+/* ---------- رابط الـBackend ---------- */
+function backendUrl() {
+  return (localStorage.getItem(BACKEND_KEY) || CFG.backendUrl || "").trim();
+}
+function show(view) {
+  ["setupView", "loginView", "deniedView", "appView"].forEach((v) => { $(v).hidden = v !== view; });
+  $("mainTabs").hidden = view !== "appView";
+}
+function openSetup() {
+  $("backendUrlInput").value = backendUrl();
+  $("setupError").hidden = true;
+  show("setupView");
+}
+$("settingsBtn").addEventListener("click", openSetup);
+$("setupBackBtn").addEventListener("click", () => {
+  show(state.me && state.me.role === "Owner" ? "appView" : "loginView");
+});
+$("saveBackendBtn").addEventListener("click", () => {
+  const url = $("backendUrlInput").value.trim();
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) {
+    $("setupError").textContent = "الرابط مش شكله رابط Web App. لازم ينتهي بـ /exec ويبدأ بـ https://script.google.com/macros/s/";
+    $("setupError").hidden = false;
+    return;
+  }
+  localStorage.setItem(BACKEND_KEY, url);
+  if ((state.sessionToken || state.idToken) && state.me) { show("appView"); loadReps(); }
+  else restoreOrLogin();
+});
+
+/* ---------- الاتصال بالـBackend ---------- */
+async function apiRaw(action, payload = {}) {
+  const url = backendUrl();
+  if (!url) throw new Error("رابط الـBackend مش مضبوط. افتح ⚙️ والصقه.");
+  let res;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        action, idToken: state.idToken, sessionToken: state.sessionToken, ...payload,
+      }),
+    });
+  } catch (e) {
+    throw new Error("مش قادر أوصل للـBackend. اتأكد من الرابط ومن النت.");
+  }
+  let data;
+  try { data = await res.json(); }
+  catch (e) { throw new Error("رد الـBackend مش مفهوم. اتأكد إن النشر Web App وAccess: Anyone."); }
+  if (!data.ok) {
+    const err = new Error(data.message || "حصل خطأ.");
+    err.code = data.error;
+    throw err;
+  }
+  return data;
+}
+function showError(msg) {
+  $("appError").textContent = msg;
+  $("appError").hidden = !msg;
+  if (msg) $("appOk").hidden = true;
+}
+function showOk(msg) {
+  $("appOk").textContent = msg;
+  $("appOk").hidden = !msg;
+  if (msg) $("appError").hidden = true;
+  setTimeout(() => { $("appOk").hidden = true; }, 4500);
+}
+
+/* ---------- تسجيل الدخول: المالك بس ---------- */
+function showLogin() {
+  show("loginView");
+  initGoogleButton();
+}
+let gisReady = false;
+function initGoogleButton() {
+  if (!window.google || !google.accounts || !google.accounts.id) {
+    setTimeout(initGoogleButton, 300);
+    return;
+  }
+  if (!gisReady) {
+    google.accounts.id.initialize({
+      client_id: CFG.googleClientId,
+      callback: onCredential,
+      auto_select: true,
+    });
+    gisReady = true;
+  }
+  $("googleBtn").innerHTML = "";
+  google.accounts.id.renderButton($("googleBtn"), {
+    theme: "filled_blue", size: "large", text: "signin_with", locale: "ar", width: 300,
+  });
+}
+
+function handleMe(data, opts = {}) {
+  state.me = data.user;
+  $("loginStatus").hidden = true;
+  saveCache();
+  if (state.me.role !== "Owner") {
+    $("deniedText").textContent =
+      `حسابك (${state.me.email}) دوره ${state.me.role}` +
+      (state.me.group ? ` في Group ${state.me.group}` : "") +
+      "، والداش بورد دي للمالك بس، فمش هتظهرلك أي بيانات منها.";
+    $("logoutBtn").hidden = false;
+    $("userBadge").textContent = `${state.me.name} — ${state.me.role}`;
+    $("userBadge").hidden = false;
+    show("deniedView");
+    return;
+  }
+  enterApp(opts);
+}
+
+async function onCredential(response) {
+  state.idToken = response.credential;
+  $("loginError").hidden = true;
+  $("loginStatus").textContent = "جاري التحقق من حسابك ودورك…";
+  $("loginStatus").hidden = false;
+  try {
+    try {
+      const data = await api("login");
+      saveSession(data.sessionToken);
+      saveIdTokenFallback(null);
+      state.idToken = null;
+      handleMe(data);
+      return;
+    } catch (e) {
+      if (e.code !== "unknown_action") throw e;
+      saveIdTokenFallback(state.idToken);
+    }
+    handleMe(await api("me"));
+  } catch (e) {
+    $("loginStatus").hidden = true;
+    $("loginError").textContent = e.message;
+    $("loginError").hidden = false;
+    clearStoredAuth();
+  }
+}
+
+const ACCOUNT_PROBLEM = "يوجد مشكلة في حسابك، برجاء الرجوع إلى المالك.";
+function forceOut(message) {
+  clearStoredAuth();
+  clearCache();
+  state.me = null;
+  state.universities = [];
+  $("logoutBtn").hidden = true;
+  $("userBadge").hidden = true;
+  showLogin();
+  $("loginStatus").hidden = true;
+  $("loginError").textContent = message || ACCOUNT_PROBLEM;
+  $("loginError").hidden = false;
+}
+const isAccountGone = (e) =>
+  ["unauthorized", "not_registered", "disabled"].includes(e.code);
+
+async function restoreOrLogin() {
+  const session = localStorage.getItem(SESSION_KEY);
+  const fallback = localStorage.getItem(IDTOKEN_KEY);
+  if (!session && !(fallback && idTokenAlive(fallback))) {
+    clearStoredAuth();
+    clearCache();
+    showLogin();
+    return;
+  }
+  if (session) saveSession(session);
+  else state.idToken = fallback;
+
+  const cache = readCache();
+  const instant = !!(cache && cache.me && cache.me.role === "Owner");
+  if (instant) {
+    handleMe({ user: cache.me }, { skipLoad: true });
+  } else {
+    show("loginView");
+    initGoogleButton();
+    $("loginError").hidden = true;
+    $("loginStatus").textContent = "جاري التحقق من حسابك…";
+    $("loginStatus").hidden = false;
+  }
+
+  try {
+    if (!session) {
+      try {
+        const data = await api("login");
+        saveSession(data.sessionToken);
+        saveIdTokenFallback(null);
+        state.idToken = null;
+        handleMe(data);
+        return;
+      } catch (e) {
+        if (e.code !== "unknown_action") throw e;
+      }
+    }
+    handleMe(await api("me"));
+  } catch (e) {
+    if (isAccountGone(e)) { forceOut(ACCOUNT_PROBLEM); return; }
+    if (instant) {
+      showError("مش قادر أتحقق من السيرفر دلوقتي. " + e.message);
+      loadReps();
+    } else {
+      $("loginStatus").hidden = true;
+      $("loginError").textContent = e.message;
+      $("loginError").hidden = false;
+    }
+  }
+}
+
+async function logout() {
+  try { if (state.sessionToken) await api("logout"); } catch (e) { /* امسح محلياً على أي حال */ }
+  clearStoredAuth();
+  clearCache();
+  state.me = null;
+  state.universities = [];
+  $("logoutBtn").hidden = true;
+  $("userBadge").hidden = true;
+  if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
+  showLogin();
+}
+$("logoutBtn").addEventListener("click", logout);
+$("deniedLogoutBtn").addEventListener("click", logout);
+
+function enterApp(opts = {}) {
+  $("userBadge").textContent = `${state.me.name} — Owner`;
+  $("userBadge").hidden = false;
+  $("logoutBtn").hidden = false;
+  show("appView");
+  const savedTab = localStorage.getItem(TAB_KEY);
+  setTab(["reps", "trainees", "coordinators", "cadres"].includes(savedTab) ? savedTab : "reps");
+  renderGroupBlocks();
+  if (!opts.skipLoad) loadReps();
+  else loadReps();
+}
+
+/* ---------- التابات ---------- */
+function setTab(which) {
+  state.tab = which;
+  try { localStorage.setItem(TAB_KEY, which); } catch (e) {}
+  $("tabReps").classList.toggle("active", which === "reps");
+  $("tabTrainees").classList.toggle("active", which === "trainees");
+  $("tabCoordinators").classList.toggle("active", which === "coordinators");
+  $("tabCadres").classList.toggle("active", which === "cadres");
+  $("repsPane").hidden = which !== "reps";
+  $("traineesPane").hidden = which !== "trainees";
+  $("coordinatorsPane").hidden = which !== "coordinators";
+  $("cadresPane").hidden = which !== "cadres";
+}
+$("tabReps").addEventListener("click", () => setTab("reps"));
+$("tabTrainees").addEventListener("click", () => setTab("trainees"));
+$("tabCoordinators").addEventListener("click", () => setTab("coordinators"));
+$("tabCadres").addEventListener("click", () => setTab("cadres"));
+
+/* ---------- المناديب ---------- */
+async function loadReps() {
+  showError("");
+  try {
+    const data = await api("dashReps");
+    applyDashData(data);
+  } catch (e) {
+    if (isAccountGone(e)) { forceOut(ACCOUNT_PROBLEM); return; }
+    if (e.code === "forbidden") {
+      $("deniedText").textContent = e.message;
+      show("deniedView");
+      return;
+    }
+    if (e.code === "unknown_action") {
+      showError("الـBackend اللي شغال دلوقتي لسه ما يعرفش أكشنز الداش بورد. " +
+        "الصق Code.gs الجديد في Apps Script، شغّل setup، وبعدين Deploy → New version، وحدّث الصفحة.");
+      return;
+    }
+    showError(e.message);
+  }
+}
+$("refreshRepsBtn").addEventListener("click", loadReps);
+
+function applyDashData(data) {
+  if (Array.isArray(data.universities)) state.universities = data.universities;
+  if (data.links) state.links = data.links;
+  renderUniversities();
+  renderGroupBlocks();
+  syncLinkInputs();
+  if (state.currentUni) {
+    const uni = findUni(state.currentUni);
+    if (uni && state.currentYear) renderRepDetail(uni, state.currentYear);
+    else if (uni) renderUniDetail(uni);
+  }
+}
+function findUni(name) {
+  return state.universities.find((u) => u.name === name) || null;
+}
+
+function renderUniversities() {
+  const grid = $("uniGrid");
+  $("repsCount").textContent = state.universities.length
+    ? `(${state.universities.length} جامعة)` : "";
+  $("repsEmpty").hidden = state.universities.length > 0;
+  grid.innerHTML = state.universities.map((u) => `
+    <button class="block" type="button" data-uni="${esc(u.name)}">
+      <h3>${esc(u.name)}</h3>
+      <div class="sub">
+        المناديب المعروفين: ${u.knownReps} من 4<br>
+        أعداد الدفعات المعروفة: ${u.knownSizes} من 4
+        ${u.priority ? `<br>الأولوية ${esc(u.priority)}` : ""}
+        ${u.type ? ` — ${esc(u.type)}` : ""}
+        ${u.responsible ? `<br>المسؤول: ${esc(u.responsible)}` : ""}
+      </div>
+    </button>`).join("");
+  grid.querySelectorAll("[data-uni]").forEach((btn) =>
+    btn.addEventListener("click", () => openUni(btn.dataset.uni)));
+}
+
+function openUni(name) {
+  const uni = findUni(name);
+  if (!uni) return;
+  state.currentUni = name;
+  state.currentYear = null;
+  renderUniDetail(uni);
+}
+function renderUniDetail(uni) {
+  $("repsHome").hidden = true;
+  $("repDetail").hidden = true;
+  $("uniDetail").hidden = false;
+  $("uniTitle").textContent = uni.name;
+  $("uniMeta").textContent =
+    [uni.priority ? "الأولوية " + uni.priority : "", uni.type,
+     uni.responsible ? "المسؤول: " + uni.responsible : "",
+     `المناديب المعروفين ${uni.knownReps} من 4`].filter(Boolean).join(" — ");
+  $("editUniName").value = uni.name;
+  $("editUniPriority").value = uni.priority || "";
+  $("editUniType").value = uni.type || "";
+  $("editUniResponsible").value = uni.responsible || "";
+  $("cohortGrid").innerHTML = uni.cohorts.map((c) => `
+    <button class="block" type="button" data-year="${esc(c.year)}">
+      <h3>دفعة ${esc(c.year)} كهرباء
+        <span class="size-badge">${c.size ? esc(c.size) + " طالب" : "العدد غير معروف"}</span>
+        ${c.role ? `<span class="role-badge">${esc(c.role)}</span>` : ""}
+      </h3>
+      <div class="sub">${c.name ? esc(c.name) : '<span class="unknown">المندوب غير معروف</span>'}
+        ${c.phone ? "<br>في رقم فون مسجل" : ""}
+        ${c.link ? "<br>في لينك جروب دفعة" : ""}
+      </div>
+    </button>`).join("");
+  $("cohortGrid").querySelectorAll("[data-year]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      state.currentYear = btn.dataset.year;
+      renderRepDetail(uni, state.currentYear);
+    }));
+}
+$("uniBackBtn").addEventListener("click", () => {
+  state.currentUni = null;
+  state.currentYear = null;
+  $("uniDetail").hidden = true;
+  $("repDetail").hidden = true;
+  $("repsHome").hidden = false;
+});
+$("repBackBtn").addEventListener("click", () => {
+  state.currentYear = null;
+  const uni = findUni(state.currentUni);
+  if (uni) renderUniDetail(uni);
+});
+
+function phoneNumbers(phone) {
+  return String(phone || "").split(/[\n,;]+/).map((p) => p.trim()).filter(Boolean);
+}
+function waNumber(phone) {
+  let digits = String(phone || "").replace(/\D/g, "");
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  if (digits.startsWith("0")) digits = "20" + digits.slice(1);
+  return digits;
+}
+
+function renderRepDetail(uni, year) {
+  const c = uni.cohorts.find((x) => x.year === year);
+  if (!c) return;
+  $("repsHome").hidden = true;
+  $("uniDetail").hidden = true;
+  $("repDetail").hidden = false;
+  $("repCrumbs").innerHTML =
+    `المناديب ← ${esc(uni.name)} ← <b>دفعة ${esc(year)} كهرباء</b>`;
+  $("repTitle").textContent = c.name || "المندوب غير معروف";
+  const phones = phoneNumbers(c.phone);
+  $("repContact").innerHTML = `
+    ${phones.length
+      ? phones.map((p) => `<div class="phone-line">${esc(p)}</div>`).join("")
+      : '<p class="hint">مفيش رقم فون مسجل للدفعة دي.</p>'}
+    <dl class="kv">
+      <dt>الجامعة</dt><dd>${esc(uni.name)}</dd>
+      <dt>الدفعة</dt><dd>${esc(year)} كهرباء</dd>
+      <dt>عدد الدفعة</dt><dd>${c.size ? esc(c.size) + " طالب" : "غير معروف"}</dd>
+      ${c.role ? `<dt>الصفة</dt><dd>${esc(c.role)}</dd>` : ""}
+      ${c.status ? `<dt>الحالة</dt><dd>${esc(c.status)}</dd>` : ""}
+      ${c.link ? `<dt>لينك الجروب</dt><dd><a href="${esc(c.link)}">فتح جروب الدفعة</a></dd>` : ""}
+      ${c.notes ? `<dt>ملاحظات</dt><dd>${esc(c.notes)}</dd>` : ""}
+    </dl>`;
+  $("repActions").innerHTML = phones.map((p) => `
+    <a class="btn primary" href="https://wa.me/${waNumber(p)}">واتساب ${esc(p)}</a>
+    <a class="btn" href="tel:${esc(p.replace(/\s/g, ""))}">اتصال</a>
+    <button class="btn ghost" type="button" data-copy="${esc(p)}">نسخ الرقم</button>`).join("");
+  $("repActions").querySelectorAll("[data-copy]").forEach((btn) =>
+    btn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(btn.dataset.copy);
+        showOk("اتنسخ الرقم ✅");
+      } catch (e) {
+        showError("المتصفح منع النسخ. انسخه يدوي: " + btn.dataset.copy);
+      }
+    }));
+
+  $("repName").value = c.name || "";
+  $("repRole").value = c.role || "";
+  $("repPhone").value = c.phone || "";
+  $("repSize").value = c.size || "";
+  $("repLink").value = c.link || "";
+  $("repNotes").value = c.notes || "";
+  $("deleteRepBtn").hidden = !c.name;
+  $("deleteRepBox").hidden = true;
+  $("deleteRepConfirm").value = "";
+  if (c.name) {
+    $("deleteRepLabel").textContent =
+      `للحذف اكتب اسم المندوب بالظبط: «${c.name}»`;
+  }
+}
+
+/* إضافة جامعة */
+$("toggleAddUni").addEventListener("click", () => {
+  const form = $("addUniForm");
+  form.hidden = !form.hidden;
+  $("toggleAddUni").textContent = form.hidden ? "إظهار إضافة جامعة" : "إخفاء إضافة جامعة";
+});
+$("addUniForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    const data = await api("dashAddUniversity", {
+      name: $("newUniName").value.trim(),
+      priority: $("newUniPriority").value,
+      type: $("newUniType").value,
+      responsible: $("newUniResponsible").value.trim(),
+    });
+    $("addUniForm").reset();
+    $("addUniForm").hidden = true;
+    $("toggleAddUni").textContent = "إظهار إضافة جامعة";
+    applyDashData(data);
+    showOk("اتضافت الجامعة في الشيت ✅");
+  } catch (err) { showError(err.message); }
+});
+
+/* تعديل جامعة */
+$("toggleEditUni").addEventListener("click", () => {
+  const form = $("editUniForm");
+  form.hidden = !form.hidden;
+  $("toggleEditUni").textContent = form.hidden ? "إظهار تعديل الجامعة" : "إخفاء تعديل الجامعة";
+});
+$("editUniForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    const data = await api("dashUniversitySave", {
+      oldName: state.currentUni,
+      name: $("editUniName").value.trim(),
+      priority: $("editUniPriority").value,
+      type: $("editUniType").value,
+      responsible: $("editUniResponsible").value.trim(),
+    });
+    state.currentUni = $("editUniName").value.trim();
+    $("editUniForm").hidden = true;
+    $("toggleEditUni").textContent = "إظهار تعديل الجامعة";
+    applyDashData(data);
+    showOk("اتحفظ تعديل الجامعة في الشيت ✅");
+  } catch (err) { showError(err.message); }
+});
+
+/* تعديل وحذف مندوب */
+$("toggleEditRep").addEventListener("click", () => {
+  const form = $("editRepForm");
+  form.hidden = !form.hidden;
+  $("toggleEditRep").textContent = form.hidden ? "إظهار التعديل" : "إخفاء التعديل";
+});
+$("editRepForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    const data = await api("dashRepSave", {
+      university: state.currentUni,
+      year: state.currentYear,
+      name: $("repName").value.trim(),
+      role: $("repRole").value,
+      phone: $("repPhone").value.trim(),
+      size: $("repSize").value.trim(),
+      link: $("repLink").value.trim(),
+      notes: $("repNotes").value.trim(),
+    });
+    applyDashData(data);
+    showOk("اتحفظ المندوب في الشيت واتأكدت القراءة ✅");
+  } catch (err) { showError(err.message); }
+});
+$("deleteRepBtn").addEventListener("click", () => {
+  $("deleteRepBox").hidden = false;
+  $("deleteRepConfirm").focus();
+});
+$("deleteRepConfirmBtn").addEventListener("click", async () => {
+  try {
+    const data = await api("dashRepDelete", {
+      university: state.currentUni,
+      year: state.currentYear,
+      confirmName: $("deleteRepConfirm").value.trim(),
+    });
+    applyDashData(data);
+    showOk("اتحذف المندوب وبيانات تواصله من الشيت، وعدد الدفعة فضل زي ما هو ✅");
+  } catch (err) { showError(err.message); }
+});
+
+/* ---------- البحث العام ---------- */
+$("globalSearch").addEventListener("input", () => {
+  const q = $("globalSearch").value.trim().toLowerCase();
+  const box = $("searchResults");
+  if (!q) { box.hidden = true; box.innerHTML = ""; return; }
+  const hits = [];
+  state.universities.forEach((u) => {
+    if (u.name.toLowerCase().includes(q)) {
+      hits.push({ title: u.name, sub: `جامعة — المناديب المعروفين ${u.knownReps} من 4`,
+                  uni: u.name, year: null });
+    }
+    u.cohorts.forEach((c) => {
+      const hay = [c.name, c.phone, u.name, c.year, c.role].join(" ").toLowerCase();
+      if (c.name && hay.includes(q)) {
+        hits.push({ title: c.name,
+          sub: `${u.name} — دفعة ${c.year} كهرباء${c.size ? " — العدد " + c.size : ""}`,
+          uni: u.name, year: c.year });
+      }
+    });
+  });
+  LETTERS.forEach((letter) => {
+    if (("group " + letter.toLowerCase()).includes(q) || letter.toLowerCase() === q) {
+      hits.push({ title: "Group " + letter, sub: "جروب متدربين — الشيت لسه ما اتوصلش",
+                  group: letter });
+    }
+  });
+  box.hidden = false;
+  box.innerHTML = hits.length
+    ? hits.slice(0, 30).map((h, i) => `
+        <button class="search-hit" type="button" data-hit="${i}">
+          <b>${esc(h.title)}</b><br><span>${esc(h.sub)}</span>
+        </button>`).join("")
+    : '<p class="hint center">مفيش نتائج مطابقة في البيانات اللي وصلت لحد دلوقتي.</p>';
+  box.querySelectorAll("[data-hit]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      const hit = hits[Number(btn.dataset.hit)];
+      box.hidden = true;
+      $("globalSearch").value = "";
+      if (hit.group) { setTab("trainees"); openTraineeGroup(hit.group); return; }
+      setTab("reps");
+      state.currentUni = hit.uni;
+      const uni = findUni(hit.uni);
+      if (!uni) return;
+      if (hit.year) { state.currentYear = hit.year; renderRepDetail(uni, hit.year); }
+      else { state.currentYear = null; renderUniDetail(uni); }
+    }));
+});
+
+/* ---------- المتدربين والكوردينتور والكوادر: هيكل وربط بس ---------- */
+function groupBlock(letter, linked, kindLabel) {
+  return `
+    <button class="block" type="button" data-group="${letter}" data-kind="${kindLabel}">
+      <h3>Group ${letter}</h3>
+      <div class="sub">
+        ${linked
+          ? '<span class="status-pill wait">الشيت مربوط — مستني تفعيل الأعمدة</span>'
+          : '<span class="unknown">لسه الشيت ما اتوصلش</span>'}
+      </div>
+    </button>`;
+}
+function renderGroupBlocks() {
+  $("traineeGrid").innerHTML = LETTERS.map((letter) =>
+    groupBlock(letter, !!(state.links.trainees || {})[letter], "trainees")).join("");
+  $("coordGrid").innerHTML = LETTERS.map((letter) =>
+    groupBlock(letter, !!state.links.staff, "coordinators")).join("");
+  $("cadreGrid").innerHTML = LETTERS.map((letter) =>
+    groupBlock(letter, !!state.links.staff, "cadres")).join("");
+  document.querySelectorAll("[data-group]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      if (btn.dataset.kind === "trainees") openTraineeGroup(btn.dataset.group);
+      else {
+        showOk("شيت الكوردينتور والكوادر لسه ما وصلش. اربط لينكه من فوق، " +
+          "وبعد ما نشوف أعمدته هنفعّل بلوكات Group " + btn.dataset.group + ".");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    }));
+}
+function openTraineeGroup(letter) {
+  state.currentTraineeGroup = letter;
+  $("traineeGrid").hidden = true;
+  $("traineeDetail").hidden = false;
+  $("traineeTitle").textContent = "Group " + letter + " — المتدربين";
+  const linked = (state.links.trainees || {})[letter] || "";
+  $("traineeSheetUrl").value = linked;
+  $("traineeStatus").innerHTML = linked
+    ? '<span class="status-pill wait">الشيت مربوط — مستني نشوف شكل الأعمدة ونفعّل البيانات</span>'
+    : "لسه الشيت ما اتوصلش للجروب ده. الصق لينكه لما يجهز.";
+}
+$("traineeBackBtn").addEventListener("click", () => {
+  $("traineeDetail").hidden = true;
+  $("traineeGrid").hidden = false;
+});
+
+function syncLinkInputs() {
+  $("staffSheetUrlCoord").value = state.links.staff || "";
+  $("staffSheetUrlCadre").value = state.links.staff || "";
+  const status = state.links.staff
+    ? "الشيت مربوط — مستني نشوف شكل أعمدته ونفعّل الكوردينتور والكوادر."
+    : "لسه الشيت ما اتوصلش.";
+  $("staffStatusCoord").textContent = status;
+  $("staffStatusCadre").textContent = status;
+  if (state.currentTraineeGroup && !$("traineeDetail").hidden) {
+    openTraineeGroup(state.currentTraineeGroup);
+  }
+}
+
+async function saveLink(payload, okText) {
+  try {
+    const data = await api("dashSetLink", payload);
+    if (data.links) state.links = data.links;
+    renderGroupBlocks();
+    syncLinkInputs();
+    showOk(okText);
+  } catch (err) { showError(err.message); }
+}
+$("saveTraineeLinkBtn").addEventListener("click", () =>
+  saveLink({ kind: "trainee", letter: state.currentTraineeGroup,
+             url: $("traineeSheetUrl").value.trim() },
+           "اتحفظ ربط شيت الجروب ✅ التفعيل يستنى شكل الأعمدة."));
+$("saveStaffLinkCoordBtn").addEventListener("click", () =>
+  saveLink({ kind: "staff", url: $("staffSheetUrlCoord").value.trim() },
+           "اتحفظ ربط شيت الكوردينتور والكوادر ✅ التفعيل يستنى شكل الأعمدة."));
+$("saveStaffLinkCadreBtn").addEventListener("click", () =>
+  saveLink({ kind: "staff", url: $("staffSheetUrlCadre").value.trim() },
+           "اتحفظ ربط شيت الكوردينتور والكوادر ✅ التفعيل يستنى شكل الأعمدة."));
+
+/* ---------- البداية ---------- */
+if (backendUrl()) restoreOrLogin();
+else openSetup();
+
+/* قائمة المنصة الجانبية */
+const menuBtn = document.getElementById('menuBtn');
+if (menuBtn) {
+  menuBtn.onclick = () => {
+    document.getElementById('sidebar').hidden = false;
+    document.getElementById('sidebarOverlay').hidden = false;
+  };
+  const closeSidebar = () => {
+    document.getElementById('sidebar').hidden = true;
+    document.getElementById('sidebarOverlay').hidden = true;
+  };
+  document.getElementById('sidebarClose').onclick = closeSidebar;
+  document.getElementById('sidebarOverlay').onclick = closeSidebar;
+}
+
+/* تزامن فوري للدخول والخروج بين مواقع Eduneers كلها */
+window.addEventListener('storage', (e) => {
+  if (e.key !== 'eduneers_shared_session') return;
+  location.reload();
+});
+/* eduneers_shared_session_sync */
