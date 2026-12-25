@@ -79,7 +79,7 @@ const TAB_KEY = "eduneers_dashboard_tab";
 const $ = (id) => document.getElementById(id);
 const state = {
   idToken: null, sessionToken: null, me: null,
-  universities: [], links: { trainees: {}, staff: "" },
+  universities: [], dataLoaded: false, links: { trainees: {}, staff: "" },
   currentUni: null, currentYear: null, currentTraineeGroup: null,
   tab: "reps",
 };
@@ -264,6 +264,8 @@ function forceOut(message) {
   clearCache();
   state.me = null;
   state.universities = [];
+  state.dataLoaded = false;
+  renderKpis();
   $("logoutBtn").hidden = true;
   $("userBadge").hidden = true;
   showLogin();
@@ -331,6 +333,8 @@ async function logout() {
   clearCache();
   state.me = null;
   state.universities = [];
+  state.dataLoaded = false;
+  renderKpis();
   $("logoutBtn").hidden = true;
   $("userBadge").hidden = true;
   if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
@@ -393,8 +397,12 @@ async function loadReps() {
 $("refreshRepsBtn").addEventListener("click", loadReps);
 
 function applyDashData(data) {
-  if (Array.isArray(data.universities)) state.universities = data.universities;
+  if (Array.isArray(data.universities)) {
+    state.universities = data.universities;
+    state.dataLoaded = true;
+  }
   if (data.links) state.links = data.links;
+  renderKpis();
   renderUniversities();
   renderGroupBlocks();
   syncLinkInputs();
@@ -626,19 +634,68 @@ $("deleteRepConfirmBtn").addEventListener("click", async () => {
   } catch (err) { showError(err.message); }
 });
 
+
+/* ---------- مؤشرات سريعة ---------- */
+function cohortSizeNumber(size) {
+  const western = String(size || "")
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/[,،\s]/g, "");
+  const match = western.match(/\d+/);
+  return match ? Number(match[0]) : 0;
+}
+function renderKpis() {
+  const set = (id, value) => { const el = $(id); if (el) el.textContent = value; };
+  if (!state.dataLoaded) {
+    set("kpiUniversities", "—");
+    set("kpiReps", "—");
+    set("kpiSizes", "—");
+    set("kpiGroups", "—");
+    set("kpiStaff", "شيت الكوردينتور/الكوادر: —");
+    return;
+  }
+  const totalCohorts = state.universities.length * 4;
+  const knownReps = state.universities.reduce(
+    (sum, u) => sum + (Number(u.knownReps) || 0), 0);
+  const recordedSizes = state.universities.reduce((sum, u) =>
+    sum + (u.cohorts || []).reduce((s2, c) => s2 + cohortSizeNumber(c.size), 0), 0);
+  const linkedGroups = LETTERS.filter(
+    (letter) => !!((state.links.trainees || {})[letter])).length;
+  set("kpiUniversities", String(state.universities.length));
+  set("kpiReps", knownReps + " من " + totalCohorts);
+  set("kpiSizes", recordedSizes.toLocaleString("en-US"));
+  set("kpiGroups", linkedGroups + " من 26");
+  set("kpiStaff", "شيت الكوردينتور/الكوادر: " +
+    (state.links.staff ? "مربوط" : "لسه ما اتوصلش"));
+}
+
+/* تطبيع عربي للبحث: تجاهل الهمزات والتشكيل والتطويل، وتوحيد ة/ه وى/ي والأرقام المشرقية */
+function normalizeSearchText(value) {
+  return String(value || "")
+    .replace(/[ً-ٰٟـ]/g, "")
+    .replace(/[إأآٱ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
+    .replace(/ؤ/g, "و")
+    .replace(/ئ/g, "ي")
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replace(/[\s\-()]+/g, "")
+    .toLowerCase();
+}
+
 /* ---------- البحث العام ---------- */
 $("globalSearch").addEventListener("input", () => {
-  const q = $("globalSearch").value.trim().toLowerCase();
+  const q = normalizeSearchText($("globalSearch").value);
   const box = $("searchResults");
   if (!q) { box.hidden = true; box.innerHTML = ""; return; }
   const hits = [];
   state.universities.forEach((u) => {
-    if (u.name.toLowerCase().includes(q)) {
+    if (normalizeSearchText(u.name).includes(q)) {
       hits.push({ title: u.name, sub: `جامعة — المناديب المعروفين ${u.knownReps} من 4`,
                   uni: u.name, year: null });
     }
     u.cohorts.forEach((c) => {
-      const hay = [c.name, c.phone, u.name, c.year, c.role].join(" ").toLowerCase();
+      const hay = normalizeSearchText([c.name, c.phone, u.name, c.year, c.role].join(" "));
       if (c.name && hay.includes(q)) {
         hits.push({ title: c.name,
           sub: `${u.name} — دفعة ${c.year} كهرباء${c.size ? " — العدد " + c.size : ""}`,
@@ -647,7 +704,7 @@ $("globalSearch").addEventListener("input", () => {
     });
   });
   LETTERS.forEach((letter) => {
-    if (("group " + letter.toLowerCase()).includes(q) || letter.toLowerCase() === q) {
+    if (normalizeSearchText("group " + letter + " جروب " + letter).includes(q)) {
       hits.push({ title: "Group " + letter, sub: "جروب متدربين — الشيت لسه ما اتوصلش",
                   group: letter });
     }
