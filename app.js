@@ -10,7 +10,7 @@ try {
 /* eduneers_session_migrate */
 
 /* شريط تحميل حقيقي بالحالة لحد ما يظهر تم */
-let loadTimer = null, loadPct = 0;
+let loadTimer = null, loadPct = 0, loadSeq = 0;
 function loadStart(text) {
   const bar = document.getElementById('loadBar');
   if (!bar) return;
@@ -25,7 +25,8 @@ function loadStart(text) {
     document.getElementById('loadBarFill').style.width = loadPct + '%';
   }, 220);
 }
-function loadDone(text) {
+function loadDone(text, seq) {
+  if (seq && seq !== loadSeq) return;
   const bar = document.getElementById('loadBar');
   if (!bar) return;
   clearInterval(loadTimer);
@@ -34,7 +35,8 @@ function loadDone(text) {
   document.getElementById('loadBarText').textContent = '✅ تم — ' + text;
   setTimeout(() => { bar.hidden = true; }, 1800);
 }
-function loadFail(text) {
+function loadFail(text, seq) {
+  if (seq && seq !== loadSeq) return;
   const bar = document.getElementById('loadBar');
   if (!bar) return;
   clearInterval(loadTimer);
@@ -51,13 +53,14 @@ const LOAD_LABELS = {
 };
 async function api(action, payload = {}) {
   const label = LOAD_LABELS[action] || action;
+  const seq = ++loadSeq;
   loadStart(label + '…');
   try {
     const out = await apiRaw(action, payload);
-    loadDone(label);
+    loadDone(label, seq);
     return out;
   } catch (e) {
-    loadFail(label + ': ' + e.message);
+    loadFail(label + ': ' + e.message, seq);
     throw e;
   }
 }
@@ -156,21 +159,33 @@ $("saveBackendBtn").addEventListener("click", () => {
 async function apiRaw(action, payload = {}) {
   const url = backendUrl();
   if (!url) throw new Error("رابط الخادم مش مضبوط. افتح ⚙️ والصقه.");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 25000);
   let res;
   try {
     res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
+      signal: controller.signal,
       body: JSON.stringify({
         action, idToken: state.idToken, sessionToken: state.sessionToken, ...payload,
       }),
     });
   } catch (e) {
-    throw new Error("مش قادر أوصل للخادم. اتأكد من الرابط ومن النت.");
+    clearTimeout(timer);
+    const err = new Error(e && e.name === "AbortError"
+      ? "الخادم ما ردش خلال 25 ثانية، فوقفنا الانتظار بدل ما الصفحة تعلّق."
+      : "مش قادر أوصل للخادم. اتأكد من الرابط ومن النت.");
+    err.code = e && e.name === "AbortError" ? "timeout" : "network";
+    throw err;
   }
   let data;
   try { data = await res.json(); }
-  catch (e) { throw new Error("رد الخادم مش مفهوم. اتأكد إن النشر خدمة ويب ومتاح للجميع."); }
+  catch (e) {
+    const err = new Error("رد الخادم مش مفهوم. اتأكد إن النشر خدمة ويب ومتاح للجميع.");
+    err.code = "bad_response";
+    throw err;
+  } finally { clearTimeout(timer); }
   if (!data.ok) {
     const err = new Error(data.message || "حصل خطأ.");
     err.code = data.error;
@@ -178,14 +193,26 @@ async function apiRaw(action, payload = {}) {
   }
   return data;
 }
-function showError(msg) {
-  $("appError").textContent = msg;
+const OLD_BACKEND_MSG =
+  "الخادم اللي شغال دلوقتي لسه على نسخة قديمة أو ما بيردش على إجراءات الداش بورد. " +
+  "الحل: الصق ملف Code.gs الجديد في Apps Script، شغّل setup مرة واحدة، " +
+  "وبعدين Deploy ← Manage deployments ← New version، وارجع دوس «إعادة المحاولة».";
+const isBackendStale = (e) =>
+  ["unknown_action", "timeout", "network", "bad_response"].includes(e && e.code);
+let retryAction = null;
+function showError(msg, retryFn) {
+  $("appErrorText").textContent = msg || "";
   $("appError").hidden = !msg;
+  retryAction = msg && retryFn ? retryFn : null;
+  $("appRetryBtn").hidden = !retryAction;
   if (msg) {
     $("appOk").hidden = true;
     $("appError").scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
 }
+$("appRetryBtn").addEventListener("click", () => {
+  if (retryAction) retryAction();
+});
 let okTimer = null;
 function showOk(msg) {
   clearTimeout(okTimer);
@@ -277,6 +304,7 @@ function forceOut(message) {
   renderKpis();
   $("logoutBtn").hidden = true;
   $("userBadge").hidden = true;
+  $("userBadge").textContent = "";
   showLogin();
   $("loginStatus").hidden = true;
   $("loginError").textContent = message || ACCOUNT_PROBLEM;
@@ -326,8 +354,9 @@ async function restoreOrLogin() {
   } catch (e) {
     if (isAccountGone(e)) { forceOut(ACCOUNT_PROBLEM); return; }
     if (instant) {
-      showError("مش قادر أتحقق من السيرفر دلوقتي. " + e.message);
-      loadReps();
+      renderKpis("error");
+      showError(isBackendStale(e) ? OLD_BACKEND_MSG + " (" + e.message + ")"
+        : "مش قادر أتحقق من الخادم دلوقتي. " + e.message, restoreOrLogin);
     } else {
       $("loginStatus").hidden = true;
       $("loginError").textContent = e.message;
@@ -346,6 +375,7 @@ async function logout() {
   renderKpis();
   $("logoutBtn").hidden = true;
   $("userBadge").hidden = true;
+  $("userBadge").textContent = "";
   if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
   showLogin();
 }
@@ -353,7 +383,7 @@ $("logoutBtn").addEventListener("click", logout);
 $("deniedLogoutBtn").addEventListener("click", logout);
 
 function enterApp(opts = {}) {
-  $("userBadge").textContent = `${state.me.name} — Owner`;
+  $("userBadge").textContent = `${state.me.name} — المالك`;
   $("userBadge").hidden = false;
   $("logoutBtn").hidden = false;
   show("appView");
@@ -361,7 +391,7 @@ function enterApp(opts = {}) {
   setTab(["reps", "trainees", "coordinators", "cadres"].includes(savedTab) ? savedTab : "reps");
   renderGroupBlocks();
   if (!opts.skipLoad) loadReps();
-  else loadReps();
+  else { renderKpis("loading"); renderUniversities(); }
 }
 
 /* ---------- التابات ---------- */
@@ -397,6 +427,7 @@ $("mainTabs").addEventListener("keydown", (e) => {
 /* ---------- المناديب ---------- */
 async function loadReps() {
   showError("");
+  if (!state.dataLoaded) { renderKpis("loading"); renderUniversities(); }
   try {
     const data = await api("dashReps");
     applyDashData(data);
@@ -407,12 +438,12 @@ async function loadReps() {
       show("deniedView");
       return;
     }
-    if (e.code === "unknown_action") {
-      showError("الخادم اللي شغال دلوقتي لسه ما يعرفش إجراءات الداش بورد. " +
-        "الصق ملف Code.gs الجديد في Apps Script، شغّل setup، وبعدين انشر نسخة جديدة، وحدّث الصفحة.");
+    renderKpis("error");
+    if (isBackendStale(e)) {
+      showError(OLD_BACKEND_MSG + " (" + e.message + ")", loadReps);
       return;
     }
-    showError(e.message);
+    showError(e.message, loadReps);
   }
 }
 $("refreshRepsBtn").addEventListener("click", loadReps);
@@ -700,16 +731,25 @@ function cohortSizeNumber(size) {
   const match = western.match(/\d+/);
   return match ? Number(match[0]) : 0;
 }
-function renderKpis() {
+function renderKpis(status) {
   const set = (id, value) => { const el = $(id); if (el) el.textContent = value; };
   if (!state.dataLoaded) {
+    const note = status === "error" ? "البيانات ما وصلتش من الخادم"
+      : status === "loading" ? "جاري التحميل من الخادم…"
+      : "لسه مفيش بيانات محمّلة";
     set("kpiUniversities", "—");
     set("kpiReps", "—");
     set("kpiSizes", "—");
     set("kpiGroups", "—");
-    set("kpiStaff", "شيت الكوردينتور/الكوادر: —");
+    set("kpiUniversitiesSub", note);
+    set("kpiRepsSub", note);
+    set("kpiSizesSub", note);
+    set("kpiStaff", "شيت الكوردينتور/الكوادر: " + note);
     return;
   }
+  set("kpiUniversitiesSub", "جامعة ومعهد");
+  set("kpiRepsSub", "من خانات الدفعات");
+  set("kpiSizesSub", "مجموع الأعداد المعروفة بس");
   const totalCohorts = state.universities.length * 4;
   const knownReps = state.universities.reduce(
     (sum, u) => sum + (Number(u.knownReps) || 0), 0);

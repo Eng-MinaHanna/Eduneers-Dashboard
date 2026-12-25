@@ -671,3 +671,18 @@ body.sidebar-open{overflow:hidden}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition:none !important;scroll-behavior:auto !important}
 }
+
+
+/* ===== إصلاح التعليق v4 ===== */
+.user-badge{background:#1b2637 !important;color:#e9eff5 !important;
+  border:1px solid #33465f !important;min-height:40px;display:inline-flex;
+  align-items:center;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.user-badge[hidden]{display:none !important}
+.kpi-strip .kpi{padding:10px 14px !important;min-height:0 !important;gap:1px}
+.kpi-strip .kpi-value{font-size:22px !important;line-height:1.25;margin:0 !important}
+.kpi-strip .kpi-label{font-size:13px}
+.kpi-strip .kpi-sub{font-size:12px;line-height:1.5}
+#appError{display:flex;align-items:center;justify-content:space-between;
+  gap:12px;flex-wrap:wrap;line-height:1.8}
+#appError[hidden]{display:none !important}
+#appRetryBtn{flex:none}
