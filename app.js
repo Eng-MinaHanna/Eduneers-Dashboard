@@ -129,6 +129,7 @@ function backendUrl() {
 function show(view) {
   ["setupView", "loginView", "deniedView", "appView"].forEach((v) => { $(v).hidden = v !== view; });
   $("mainTabs").hidden = view !== "appView";
+  $("menuBtn").hidden = view !== "appView";
 }
 function openSetup() {
   $("backendUrlInput").value = backendUrl();
@@ -154,7 +155,7 @@ $("saveBackendBtn").addEventListener("click", () => {
 /* ---------- الاتصال بالـBackend ---------- */
 async function apiRaw(action, payload = {}) {
   const url = backendUrl();
-  if (!url) throw new Error("رابط الـBackend مش مضبوط. افتح ⚙️ والصقه.");
+  if (!url) throw new Error("رابط الخادم مش مضبوط. افتح ⚙️ والصقه.");
   let res;
   try {
     res = await fetch(url, {
@@ -165,11 +166,11 @@ async function apiRaw(action, payload = {}) {
       }),
     });
   } catch (e) {
-    throw new Error("مش قادر أوصل للـBackend. اتأكد من الرابط ومن النت.");
+    throw new Error("مش قادر أوصل للخادم. اتأكد من الرابط ومن النت.");
   }
   let data;
   try { data = await res.json(); }
-  catch (e) { throw new Error("رد الـBackend مش مفهوم. اتأكد إن النشر Web App وAccess: Anyone."); }
+  catch (e) { throw new Error("رد الخادم مش مفهوم. اتأكد إن النشر خدمة ويب ومتاح للجميع."); }
   if (!data.ok) {
     const err = new Error(data.message || "حصل خطأ.");
     err.code = data.error;
@@ -180,13 +181,20 @@ async function apiRaw(action, payload = {}) {
 function showError(msg) {
   $("appError").textContent = msg;
   $("appError").hidden = !msg;
-  if (msg) $("appOk").hidden = true;
+  if (msg) {
+    $("appOk").hidden = true;
+    $("appError").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
 }
+let okTimer = null;
 function showOk(msg) {
+  clearTimeout(okTimer);
   $("appOk").textContent = msg;
   $("appOk").hidden = !msg;
-  if (msg) $("appError").hidden = true;
-  setTimeout(() => { $("appOk").hidden = true; }, 4500);
+  if (msg) {
+    $("appError").hidden = true;
+    okTimer = setTimeout(() => { $("appOk").hidden = true; }, 6000);
+  }
 }
 
 /* ---------- تسجيل الدخول: المالك بس ---------- */
@@ -210,7 +218,8 @@ function initGoogleButton() {
   }
   $("googleBtn").innerHTML = "";
   google.accounts.id.renderButton($("googleBtn"), {
-    theme: "filled_blue", size: "large", text: "signin_with", locale: "ar", width: 300,
+    theme: "filled_blue", size: "large", text: "signin_with", locale: "ar",
+    width: Math.min(300, Math.max(240, window.innerWidth - 72)),
   });
 }
 
@@ -356,13 +365,15 @@ function enterApp(opts = {}) {
 }
 
 /* ---------- التابات ---------- */
+const TAB_IDS = { reps: "tabReps", trainees: "tabTrainees",
+  coordinators: "tabCoordinators", cadres: "tabCadres" };
 function setTab(which) {
   state.tab = which;
   try { localStorage.setItem(TAB_KEY, which); } catch (e) {}
-  $("tabReps").classList.toggle("active", which === "reps");
-  $("tabTrainees").classList.toggle("active", which === "trainees");
-  $("tabCoordinators").classList.toggle("active", which === "coordinators");
-  $("tabCadres").classList.toggle("active", which === "cadres");
+  Object.entries(TAB_IDS).forEach(([key, id]) => {
+    $(id).classList.toggle("active", key === which);
+    $(id).setAttribute("aria-selected", key === which ? "true" : "false");
+  });
   $("repsPane").hidden = which !== "reps";
   $("traineesPane").hidden = which !== "trainees";
   $("coordinatorsPane").hidden = which !== "coordinators";
@@ -372,6 +383,16 @@ $("tabReps").addEventListener("click", () => setTab("reps"));
 $("tabTrainees").addEventListener("click", () => setTab("trainees"));
 $("tabCoordinators").addEventListener("click", () => setTab("coordinators"));
 $("tabCadres").addEventListener("click", () => setTab("cadres"));
+$("mainTabs").addEventListener("keydown", (e) => {
+  const order = ["reps", "trainees", "coordinators", "cadres"];
+  const i = order.indexOf(state.tab);
+  let next = null;
+  if (e.key === "ArrowLeft") next = order[(i + 1) % order.length];
+  else if (e.key === "ArrowRight") next = order[(i - 1 + order.length) % order.length];
+  else if (e.key === "Home") next = order[0];
+  else if (e.key === "End") next = order[order.length - 1];
+  if (next) { e.preventDefault(); setTab(next); $(TAB_IDS[next]).focus(); }
+});
 
 /* ---------- المناديب ---------- */
 async function loadReps() {
@@ -387,8 +408,8 @@ async function loadReps() {
       return;
     }
     if (e.code === "unknown_action") {
-      showError("الـBackend اللي شغال دلوقتي لسه ما يعرفش أكشنز الداش بورد. " +
-        "الصق Code.gs الجديد في Apps Script، شغّل setup، وبعدين Deploy → New version، وحدّث الصفحة.");
+      showError("الخادم اللي شغال دلوقتي لسه ما يعرفش إجراءات الداش بورد. " +
+        "الصق ملف Code.gs الجديد في Apps Script، شغّل setup، وبعدين انشر نسخة جديدة، وحدّث الصفحة.");
       return;
     }
     showError(e.message);
@@ -408,7 +429,7 @@ function applyDashData(data) {
   syncLinkInputs();
   if (state.currentUni) {
     const uni = findUni(state.currentUni);
-    if (uni && state.currentYear) renderRepDetail(uni, state.currentYear);
+    if (uni && state.currentYear) renderRepDetail(uni, state.currentYear, false);
     else if (uni) renderUniDetail(uni);
   }
 }
@@ -420,7 +441,11 @@ function renderUniversities() {
   const grid = $("uniGrid");
   $("repsCount").textContent = state.universities.length
     ? `(${state.universities.length} جامعة)` : "";
-  $("repsEmpty").hidden = state.universities.length > 0;
+  $("repsEmpty").hidden = state.universities.length > 0 || !state.dataLoaded;
+  if (!state.dataLoaded && !state.universities.length) {
+    grid.innerHTML = '<p class="empty-note">جاري تحميل الجامعات من الشيت…</p>';
+    return;
+  }
   grid.innerHTML = state.universities.map((u) => `
     <button class="block" type="button" data-uni="${esc(u.name)}">
       <h3>${esc(u.name)}</h3>
@@ -431,17 +456,25 @@ function renderUniversities() {
         ${u.type ? ` — ${esc(u.type)}` : ""}
         ${u.responsible ? `<br>المسؤول: ${esc(u.responsible)}` : ""}
       </div>
+      <div class="uni-progress" aria-hidden="true"><i style="width:${(Number(u.knownReps) || 0) * 25}%"></i></div>
+      <div class="uni-progress-label">اكتمال المناديب ${Number(u.knownReps) || 0} من 4</div>
     </button>`).join("");
   grid.querySelectorAll("[data-uni]").forEach((btn) =>
     btn.addEventListener("click", () => openUni(btn.dataset.uni)));
 }
 
+function focusHeading(id) {
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  const el = $(id);
+  if (el) el.focus({ preventScroll: true });
+}
 function openUni(name) {
   const uni = findUni(name);
   if (!uni) return;
   state.currentUni = name;
   state.currentYear = null;
   renderUniDetail(uni);
+  focusHeading("uniTitle");
 }
 function renderUniDetail(uni) {
   $("repsHome").hidden = true;
@@ -458,7 +491,7 @@ function renderUniDetail(uni) {
   $("editUniResponsible").value = uni.responsible || "";
   $("cohortGrid").innerHTML = uni.cohorts.map((c) => `
     <button class="block" type="button" data-year="${esc(c.year)}">
-      <h3>دفعة ${esc(c.year)} كهرباء
+      <h3 class="cohort-head"><span>دفعة ${esc(c.year)} كهرباء</span>
         <span class="size-badge">${c.size ? esc(c.size) + " طالب" : "العدد غير معروف"}</span>
         ${c.role ? `<span class="role-badge">${esc(c.role)}</span>` : ""}
       </h3>
@@ -479,11 +512,12 @@ $("uniBackBtn").addEventListener("click", () => {
   $("uniDetail").hidden = true;
   $("repDetail").hidden = true;
   $("repsHome").hidden = false;
+  window.scrollTo({ top: 0, behavior: "smooth" });
 });
 $("repBackBtn").addEventListener("click", () => {
   state.currentYear = null;
   const uni = findUni(state.currentUni);
-  if (uni) renderUniDetail(uni);
+  if (uni) { renderUniDetail(uni); focusHeading("uniTitle"); }
 });
 
 function phoneNumbers(phone) {
@@ -496,7 +530,7 @@ function waNumber(phone) {
   return digits;
 }
 
-function renderRepDetail(uni, year) {
+function renderRepDetail(uni, year, moveFocus = true) {
   const c = uni.cohorts.find((x) => x.year === year);
   if (!c) return;
   $("repsHome").hidden = true;
@@ -507,9 +541,7 @@ function renderRepDetail(uni, year) {
   $("repTitle").textContent = c.name || "المندوب غير معروف";
   const phones = phoneNumbers(c.phone);
   $("repContact").innerHTML = `
-    ${phones.length
-      ? phones.map((p) => `<div class="phone-line">${esc(p)}</div>`).join("")
-      : '<p class="hint">مفيش رقم فون مسجل للدفعة دي.</p>'}
+    ${phones.length ? "" : '<p class="hint">مفيش رقم فون مسجل للدفعة دي.</p>'}
     <dl class="kv">
       <dt>الجامعة</dt><dd>${esc(uni.name)}</dd>
       <dt>الدفعة</dt><dd>${esc(year)} كهرباء</dd>
@@ -520,9 +552,14 @@ function renderRepDetail(uni, year) {
       ${c.notes ? `<dt>ملاحظات</dt><dd>${esc(c.notes)}</dd>` : ""}
     </dl>`;
   $("repActions").innerHTML = phones.map((p) => `
-    <a class="btn primary" href="https://wa.me/${waNumber(p)}">واتساب ${esc(p)}</a>
-    <a class="btn" href="tel:${esc(p.replace(/\s/g, ""))}">اتصال</a>
-    <button class="btn ghost" type="button" data-copy="${esc(p)}">نسخ الرقم</button>`).join("");
+    <div class="phone-actions">
+      <div class="phone-line">${esc(p)}</div>
+      <div class="contact-actions">
+        <a class="btn primary" href="https://wa.me/${waNumber(p)}" aria-label="واتساب ${esc(p)}">واتساب</a>
+        <a class="btn" href="tel:${esc(p.replace(/\s/g, ""))}" aria-label="اتصال بـ ${esc(p)}">اتصال</a>
+        <button class="btn ghost" type="button" data-copy="${esc(p)}" aria-label="نسخ رقم ${esc(p)}">نسخ الرقم</button>
+      </div>
+    </div>`).join("");
   $("repActions").querySelectorAll("[data-copy]").forEach((btn) =>
     btn.addEventListener("click", async () => {
       try {
@@ -546,12 +583,16 @@ function renderRepDetail(uni, year) {
     $("deleteRepLabel").textContent =
       `للحذف اكتب اسم المندوب بالظبط: «${c.name}»`;
   }
+  $("deleteRepConfirmBtn").disabled = true;
+  if (moveFocus) focusHeading("repTitle");
 }
 
 /* إضافة جامعة */
 $("toggleAddUni").addEventListener("click", () => {
   const form = $("addUniForm");
   form.hidden = !form.hidden;
+  $("toggleAddUni").setAttribute("aria-expanded", form.hidden ? "false" : "true");
+  if (!form.hidden) $("newUniName").focus();
   $("toggleAddUni").textContent = form.hidden ? "إظهار إضافة جامعة" : "إخفاء إضافة جامعة";
 });
 $("addUniForm").addEventListener("submit", async (e) => {
@@ -575,6 +616,8 @@ $("addUniForm").addEventListener("submit", async (e) => {
 $("toggleEditUni").addEventListener("click", () => {
   const form = $("editUniForm");
   form.hidden = !form.hidden;
+  $("toggleEditUni").setAttribute("aria-expanded", form.hidden ? "false" : "true");
+  if (!form.hidden) $("editUniName").focus();
   $("toggleEditUni").textContent = form.hidden ? "إظهار تعديل الجامعة" : "إخفاء تعديل الجامعة";
 });
 $("editUniForm").addEventListener("submit", async (e) => {
@@ -599,6 +642,8 @@ $("editUniForm").addEventListener("submit", async (e) => {
 $("toggleEditRep").addEventListener("click", () => {
   const form = $("editRepForm");
   form.hidden = !form.hidden;
+  $("toggleEditRep").setAttribute("aria-expanded", form.hidden ? "false" : "true");
+  if (!form.hidden) $("repName").focus();
   $("toggleEditRep").textContent = form.hidden ? "إظهار التعديل" : "إخفاء التعديل";
 });
 $("editRepForm").addEventListener("submit", async (e) => {
@@ -621,6 +666,18 @@ $("editRepForm").addEventListener("submit", async (e) => {
 $("deleteRepBtn").addEventListener("click", () => {
   $("deleteRepBox").hidden = false;
   $("deleteRepConfirm").focus();
+});
+$("deleteRepConfirm").addEventListener("input", () => {
+  const uni = findUni(state.currentUni);
+  const c = uni && uni.cohorts.find((x) => x.year === state.currentYear);
+  $("deleteRepConfirmBtn").disabled =
+    !c || $("deleteRepConfirm").value.trim() !== (c.name || "");
+});
+$("deleteRepCancelBtn").addEventListener("click", () => {
+  $("deleteRepBox").hidden = true;
+  $("deleteRepConfirm").value = "";
+  $("deleteRepConfirmBtn").disabled = true;
+  $("deleteRepBtn").focus();
 });
 $("deleteRepConfirmBtn").addEventListener("click", async () => {
   try {
@@ -684,9 +741,24 @@ function normalizeSearchText(value) {
 }
 
 /* ---------- البحث العام ---------- */
+function clearSearch() {
+  $("globalSearch").value = "";
+  $("clearSearchBtn").hidden = true;
+  $("searchResults").hidden = true;
+  $("searchResults").innerHTML = "";
+}
+$("clearSearchBtn").addEventListener("click", () => {
+  clearSearch();
+  $("globalSearch").focus();
+});
+$("globalSearch").addEventListener("keydown", (e) => {
+  if (e.key === "Escape") clearSearch();
+});
 $("globalSearch").addEventListener("input", () => {
-  const q = normalizeSearchText($("globalSearch").value);
+  const raw = $("globalSearch").value;
+  const q = normalizeSearchText(raw);
   const box = $("searchResults");
+  $("clearSearchBtn").hidden = !raw;
   if (!q) { box.hidden = true; box.innerHTML = ""; return; }
   const hits = [];
   state.universities.forEach((u) => {
@@ -695,23 +767,27 @@ $("globalSearch").addEventListener("input", () => {
                   uni: u.name, year: null });
     }
     u.cohorts.forEach((c) => {
-      const hay = normalizeSearchText([c.name, c.phone, u.name, c.year, c.role].join(" "));
-      if (c.name && hay.includes(q)) {
-        hits.push({ title: c.name,
+      const hay = normalizeSearchText(
+        [c.name, c.phone, u.name, c.year, c.role, c.size, c.status, c.notes].join(" "));
+      if ((c.name || c.phone) && hay.includes(q)) {
+        hits.push({ title: c.name || "المندوب غير معروف",
           sub: `${u.name} — دفعة ${c.year} كهرباء${c.size ? " — العدد " + c.size : ""}`,
           uni: u.name, year: c.year });
       }
     });
   });
-  LETTERS.forEach((letter) => {
-    if (normalizeSearchText("group " + letter + " جروب " + letter).includes(q)) {
-      hits.push({ title: "Group " + letter, sub: "جروب متدربين — الشيت لسه ما اتوصلش",
-                  group: letter });
-    }
-  });
+  const groupQuery = raw.trim().toLowerCase()
+    .replace(/^(group|جروب)\s*/i, "").trim().toUpperCase();
+  if (/^[A-Z]$/.test(groupQuery)) {
+    hits.push({ title: "Group " + groupQuery,
+      sub: "جروب متدربين — " +
+        (((state.links.trainees || {})[groupQuery]) ? "الشيت مربوط" : "الشيت لسه ما اتوصلش"),
+      group: groupQuery });
+  }
   box.hidden = false;
   box.innerHTML = hits.length
-    ? hits.slice(0, 30).map((h, i) => `
+    ? `<p class="search-count">${hits.length} نتيجة${hits.length > 30 ? " — أول 30 بس، كمّل كتابة عشان تضيّق البحث" : ""}</p>` +
+      hits.slice(0, 30).map((h, i) => `
         <button class="search-hit" type="button" data-hit="${i}">
           <b>${esc(h.title)}</b><br><span>${esc(h.sub)}</span>
         </button>`).join("")
@@ -719,8 +795,7 @@ $("globalSearch").addEventListener("input", () => {
   box.querySelectorAll("[data-hit]").forEach((btn) =>
     btn.addEventListener("click", () => {
       const hit = hits[Number(btn.dataset.hit)];
-      box.hidden = true;
-      $("globalSearch").value = "";
+      clearSearch();
       if (hit.group) { setTab("trainees"); openTraineeGroup(hit.group); return; }
       setTab("reps");
       state.currentUni = hit.uni;
@@ -744,6 +819,7 @@ function groupBlock(letter, linked, kindLabel) {
     </button>`;
 }
 function renderGroupBlocks() {
+  ["traineeGrid", "coordGrid", "cadreGrid"].forEach((id) => $(id).classList.add("group-grid"));
   $("traineeGrid").innerHTML = LETTERS.map((letter) =>
     groupBlock(letter, !!(state.links.trainees || {})[letter], "trainees")).join("");
   $("coordGrid").innerHTML = LETTERS.map((letter) =>
@@ -762,6 +838,7 @@ function renderGroupBlocks() {
 }
 function openTraineeGroup(letter) {
   state.currentTraineeGroup = letter;
+  $("traineesIntro").hidden = true;
   $("traineeGrid").hidden = true;
   $("traineeDetail").hidden = false;
   $("traineeTitle").textContent = "Group " + letter + " — المتدربين";
@@ -773,7 +850,9 @@ function openTraineeGroup(letter) {
 }
 $("traineeBackBtn").addEventListener("click", () => {
   $("traineeDetail").hidden = true;
+  $("traineesIntro").hidden = false;
   $("traineeGrid").hidden = false;
+  window.scrollTo({ top: 0, behavior: "smooth" });
 });
 
 function syncLinkInputs() {
@@ -809,6 +888,16 @@ $("saveStaffLinkCadreBtn").addEventListener("click", () =>
   saveLink({ kind: "staff", url: $("staffSheetUrlCadre").value.trim() },
            "اتحفظ ربط شيت الكوردينتور والكوادر ✅ التفعيل يستنى شكل الأعمدة."));
 
+["Coord", "Cadre"].forEach((kind) => {
+  $("toggleStaffLink" + kind).addEventListener("click", () => {
+    const box = $("staffLinkBox" + kind);
+    box.hidden = !box.hidden;
+    $("toggleStaffLink" + kind).setAttribute("aria-expanded", box.hidden ? "false" : "true");
+    $("toggleStaffLink" + kind).textContent = box.hidden ? "إظهار ربط الشيت" : "إخفاء ربط الشيت";
+    if (!box.hidden) $("staffSheetUrl" + kind).focus();
+  });
+});
+
 /* ---------- البداية ---------- */
 if (backendUrl()) restoreOrLogin();
 else openSetup();
@@ -816,14 +905,24 @@ else openSetup();
 /* قائمة المنصة الجانبية */
 const menuBtn = document.getElementById('menuBtn');
 if (menuBtn) {
-  menuBtn.onclick = () => {
+  const openSidebar = () => {
     document.getElementById('sidebar').hidden = false;
     document.getElementById('sidebarOverlay').hidden = false;
+    document.body.classList.add('sidebar-open');
+    menuBtn.setAttribute('aria-expanded', 'true');
+    document.getElementById('sidebarClose').focus();
   };
+  menuBtn.onclick = openSidebar;
   const closeSidebar = () => {
     document.getElementById('sidebar').hidden = true;
     document.getElementById('sidebarOverlay').hidden = true;
+    document.body.classList.remove('sidebar-open');
+    menuBtn.setAttribute('aria-expanded', 'false');
+    menuBtn.focus();
   };
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !document.getElementById('sidebar').hidden) closeSidebar();
+  });
   document.getElementById('sidebarClose').onclick = closeSidebar;
   document.getElementById('sidebarOverlay').onclick = closeSidebar;
 }

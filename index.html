@@ -9,8 +9,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#6d28d9">
-<link rel="stylesheet" href="styles.css?v=2">
+<meta name="theme-color" content="#0c1118">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E🧭%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css?v=3">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="config.js"></script>
 </head>
@@ -23,45 +24,37 @@
       <p>المناديب والمتدربين والكوردينتور والكوادر — للمالك بس</p>
     </div>
   </div>
-  <nav class="tabs tabs-container" role="tablist" id="mainTabs" hidden>
-    <button id="tabReps" class="tab active" type="button">المناديب</button>
-    <button id="tabTrainees" class="tab" type="button">المتدربين</button>
-    <button id="tabCoordinators" class="tab" type="button">الكوردينتور</button>
-    <button id="tabCadres" class="tab" type="button">الكوادر</button>
+  <nav class="tabs tabs-container" role="tablist" id="mainTabs" aria-label="أقسام الداش بورد" hidden>
+    <button id="tabReps" class="tab active" type="button" role="tab" aria-selected="true" aria-controls="repsPane">المناديب</button>
+    <button id="tabTrainees" class="tab" type="button" role="tab" aria-selected="false" aria-controls="traineesPane">المتدربين</button>
+    <button id="tabCoordinators" class="tab" type="button" role="tab" aria-selected="false" aria-controls="coordinatorsPane">الكوردينتور</button>
+    <button id="tabCadres" class="tab" type="button" role="tab" aria-selected="false" aria-controls="cadresPane">الكوادر</button>
   </nav>
   <div class="top-actions">
     <span id="userBadge" class="user-badge" hidden></span>
-    <button id="menuBtn" class="btn ghost" type="button">☰</button>
-    <button id="settingsBtn" class="btn ghost" type="button" title="إعدادات الـBackend">⚙️</button>
+    <button id="menuBtn" class="btn ghost icon-btn" type="button" aria-label="فتح قائمة مواقع Eduneers" aria-controls="sidebar" aria-expanded="false">☰</button>
+    <button id="settingsBtn" class="btn ghost icon-btn" type="button" title="إعدادات الربط بالخادم" aria-label="إعدادات الربط بالخادم">⚙️</button>
     <button id="logoutBtn" class="btn ghost" type="button" hidden>خروج</button>
   </div>
 </header>
 
 <div id="sidebarOverlay" class="sidebar-overlay" hidden></div>
-<aside id="sidebar" class="sidebar" hidden>
-  <button id="sidebarClose" class="close-btn" type="button">×</button>
-  <div class="side-head"><div class="side-title">Eduneers System</div></div>
+<aside id="sidebar" class="sidebar" hidden aria-label="مواقع Eduneers">
+  <button id="sidebarClose" class="close-btn" type="button" aria-label="إغلاق القائمة">×</button>
+  <div class="side-head"><div class="side-title">مواقع Eduneers</div></div>
   <div class="side-section" style="--sec:#00d2ff">
-    <div class="side-section-title">📷 قسم الحضور</div>
-    <a href="https://eng-minahanna.github.io/Eduneers-Attendance/"><span>📷</span> مسح الـ QR والتسجيل اليدوي</a>
-    <a href="https://eng-minahanna.github.io/Eduneers-Attendance/"><span>📋</span> تسجيل حضور شامل ولوحة الحضور</a>
-  </div>
-  <div class="side-section" style="--sec:#c084fc">
-    <div class="side-section-title">🎯 قسم الدرجات والتقييم</div>
-    <a href="https://eng-minahanna.github.io/Eduneers-Grades/"><span>📊</span> لوحة درجات الطلاب</a>
-    <a href="https://eng-minahanna.github.io/Eduneers-Grades/"><span>🏆</span> المتميزين والمتابعة</a>
-    <a href="https://eng-minahanna.github.io/Eduneers-Grades/#tools"><span>🧰</span> الأدوات الجماعية والإعلانات</a>
-    <a href="https://eng-minahanna.github.io/Eduneers-Grades/#tools"><span>🎓</span> الشهادات والمقارنة</a>
+    <div class="side-section-title">الحضور والدرجات</div>
+    <a href="https://eng-minahanna.github.io/Eduneers-Attendance/"><span aria-hidden="true">📷</span> موقع الحضور</a>
+    <a href="https://eng-minahanna.github.io/Eduneers-Grades/"><span aria-hidden="true">📊</span> موقع الدرجات</a>
   </div>
   <div class="side-section" style="--sec:#f5b041">
-    <div class="side-section-title">⚙️ الإدارة العليا</div>
-    <a href="https://eng-minahanna.github.io/Eduneers-Owner/"><span>👑</span> داشبورد المالك</a>
-    <a href="https://eng-minahanna.github.io/Eduneers-Owner/"><span>👥</span> إدارة المستخدمين والجروبات</a>
-    <a href="https://eng-minahanna.github.io/Eduneers-Dashboard/"><span>🧭</span> داش بورد المناديب والمتدربين</a>
+    <div class="side-section-title">الإدارة</div>
+    <a href="https://eng-minahanna.github.io/Eduneers-Owner/"><span aria-hidden="true">👑</span> داشبورد المالك</a>
+    <a href="https://eng-minahanna.github.io/Eduneers-Dashboard/" aria-current="page"><span aria-hidden="true">🧭</span> داش بورد المناديب والمتدربين</a>
   </div>
 </aside>
 
-<div id="loadBar" class="load-bar" hidden>
+<div id="loadBar" class="load-bar" hidden role="status" aria-live="polite">
   <div class="load-bar-track"><div id="loadBarFill" class="load-bar-fill"></div></div>
   <div id="loadBarText" class="load-bar-text"></div>
 </div>
@@ -70,11 +63,11 @@
   <!-- إعداد الـBackend أول مرة -->
   <section id="setupView" class="card center-card" hidden>
     <div class="big-emoji" aria-hidden="true">🔌</div>
-    <h2>وصّل الـBackend الأول</h2>
-    <p>الصق رابط الـWeb App اللي طلعلك بعد نشر كود الـApps Script
+    <h2>وصّل الخادم الأول</h2>
+    <p>الصق رابط خدمة الويب اللي طلعلك بعد نشر كود Apps Script
        (شكله <span dir="ltr">https://script.google.com/macros/s/…/exec</span>).</p>
     <label class="field">
-      <span>رابط الـBackend</span>
+      <span>رابط الخادم</span>
       <input id="backendUrlInput" type="url" dir="ltr" placeholder="https://script.google.com/macros/s/…/exec">
     </label>
     <button id="saveBackendBtn" class="btn primary big" type="button">حفظ ومتابعة</button>
@@ -86,7 +79,7 @@
   <section id="loginView" class="card center-card" hidden>
     <div class="big-emoji" aria-hidden="true">🧭</div>
     <h2>أهلاً بيك يا مينا</h2>
-    <p>الداش بورد دي للمالك بس. سجّل دخول بحساب جوجل المسجل في المنظومة بدور Owner،
+    <p>الداش بورد دي للمالك بس. سجّل دخول بحساب جوجل المسجل في المنظومة بدور المالك،
        أو ادخل من أي موقع Eduneers تاني وهتلاقي نفسك داخل هنا على طول.</p>
     <div id="googleBtn" class="google-btn"></div>
     <p id="loginStatus" class="hint" hidden></p>
@@ -104,16 +97,18 @@
   <!-- الداش بورد -->
   <section id="appView" hidden>
     <div class="card">
-      <label class="search">
+      <div class="search">
+        <label class="sr-only" for="globalSearch">بحث عام</label>
         <span aria-hidden="true">🔍</span>
-        <input id="globalSearch" type="search"
-               placeholder="بحث عام: اسم أو رقم فون أو جامعة أو جروب أو كود…">
-      </label>
-      <div id="searchResults" class="search-results" hidden></div>
+        <input id="globalSearch" type="search" autocomplete="off" enterkeyhint="search"
+               placeholder="ابحث بالاسم أو رقم الفون أو الجامعة أو الجروب…">
+        <button id="clearSearchBtn" class="btn ghost small" type="button" hidden>مسح</button>
+      </div>
+      <div id="searchResults" class="search-results" hidden aria-live="polite"></div>
     </div>
 
     <!-- مؤشرات سريعة -->
-    <div id="kpiStrip" class="kpi-strip" aria-label="مؤشرات سريعة">
+    <section id="kpiStrip" class="kpi-strip" aria-label="مؤشرات سريعة">
       <div class="kpi"><span class="kpi-label">الجامعات</span>
         <b id="kpiUniversities" class="kpi-value">—</b></div>
       <div class="kpi"><span class="kpi-label">المناديب المعروفين</span>
@@ -124,19 +119,19 @@
       <div class="kpi"><span class="kpi-label">جروبات المتدربين المربوطة</span>
         <b id="kpiGroups" class="kpi-value">—</b>
         <span id="kpiStaff" class="kpi-sub">شيت الكوردينتور/الكوادر: —</span></div>
-    </div>
+    </section>
 
-    <p id="appError" class="error card" hidden></p>
-    <p id="appOk" class="ok card" hidden></p>
+    <p id="appError" class="error card" hidden role="alert"></p>
+    <p id="appOk" class="ok card" hidden role="status" aria-live="polite"></p>
 
     <!-- المناديب -->
-    <div id="repsPane">
+    <div id="repsPane" role="tabpanel" aria-labelledby="tabReps">
       <div id="repsHome">
         <div class="card pane-head">
           <h2>مناديب الجامعات <span id="repsCount" class="count"></span></h2>
           <div>
             <button id="refreshRepsBtn" class="btn small ghost" type="button">↻ تحديث</button>
-            <button id="toggleAddUni" class="btn small ghost" type="button">إظهار إضافة جامعة</button>
+            <button id="toggleAddUni" class="btn small ghost" type="button" aria-expanded="false" aria-controls="addUniForm">إظهار إضافة جامعة</button>
           </div>
           <form id="addUniForm" class="add-form" hidden style="width:100%">
             <label class="field"><span>اسم الجامعة / المعهد</span>
@@ -166,10 +161,10 @@
         <button id="uniBackBtn" class="btn ghost back-btn" type="button">↩️ كل الجامعات</button>
         <div class="card pane-head">
           <div>
-            <h2 id="uniTitle"></h2>
+            <h2 id="uniTitle" tabindex="-1"></h2>
             <p id="uniMeta" class="hint"></p>
           </div>
-          <button id="toggleEditUni" class="btn small ghost" type="button">إظهار تعديل الجامعة</button>
+          <button id="toggleEditUni" class="btn small ghost" type="button" aria-expanded="false" aria-controls="editUniForm">إظهار تعديل الجامعة</button>
           <form id="editUniForm" class="add-form" hidden style="width:100%">
             <label class="field"><span>اسم الجامعة / المعهد</span>
               <input id="editUniName" type="text" required></label>
@@ -197,14 +192,14 @@
         <button id="repBackBtn" class="btn ghost back-btn" type="button">↩️ رجوع للجامعة</button>
         <div class="crumbs" id="repCrumbs"></div>
         <div class="card contact-card">
-          <h2 id="repTitle"></h2>
+          <h2 id="repTitle" tabindex="-1"></h2>
           <div id="repContact"></div>
           <div class="contact-actions" id="repActions"></div>
         </div>
         <div class="card contact-card">
           <div class="pane-head">
             <h2>تعديل المندوب</h2>
-            <button id="toggleEditRep" class="btn small ghost" type="button">إظهار التعديل</button>
+            <button id="toggleEditRep" class="btn small ghost" type="button" aria-expanded="false" aria-controls="editRepForm">إظهار التعديل</button>
           </div>
           <form id="editRepForm" hidden>
             <div class="form-grid">
@@ -216,9 +211,9 @@
                   <option>مندوب</option><option>كادر</option>
                 </select></label>
               <label class="field full"><span>رقم الفون (كل رقم في سطر لو أكتر من رقم)</span>
-                <textarea id="repPhone" rows="2" dir="ltr" placeholder="01xxxxxxxxx"></textarea></label>
+                <textarea id="repPhone" rows="2" dir="ltr" inputmode="tel" autocomplete="tel" placeholder="01xxxxxxxxx"></textarea></label>
               <label class="field"><span>عدد الدفعة</span>
-                <input id="repSize" type="number" min="0" inputmode="numeric"
+                <input id="repSize" type="number" min="0" step="1" inputmode="numeric"
                        placeholder="غير معروف لو فاضي"></label>
               <label class="field"><span>لينك جروب الدفعة</span>
                 <input id="repLink" type="url" dir="ltr" placeholder="https://chat.whatsapp.com/…"></label>
@@ -229,10 +224,13 @@
               <button class="btn primary" type="submit">حفظ في الشيت</button>
               <button id="deleteRepBtn" class="btn danger" type="button">حذف المندوب</button>
             </div>
-            <div id="deleteRepBox" hidden>
+            <div id="deleteRepBox" class="danger-zone" hidden>
               <label class="field"><span id="deleteRepLabel"></span>
                 <input id="deleteRepConfirm" type="text" placeholder="اكتب الاسم بالظبط"></label>
-              <button id="deleteRepConfirmBtn" class="btn danger" type="button">تأكيد الحذف نهائياً</button>
+              <div class="contact-actions">
+                <button id="deleteRepConfirmBtn" class="btn danger" type="button" disabled>تأكيد الحذف نهائياً</button>
+                <button id="deleteRepCancelBtn" class="btn ghost" type="button">إلغاء الحذف</button>
+              </div>
               <p class="hint">الحذف يمسح المندوب وبيانات تواصله من الشيت، وعدد الدفعة يفضل زي ما هو.</p>
             </div>
           </form>
@@ -241,8 +239,8 @@
     </div>
 
     <!-- المتدربين -->
-    <div id="traineesPane" hidden>
-      <div class="card">
+    <div id="traineesPane" role="tabpanel" aria-labelledby="tabTrainees" hidden>
+      <div class="card" id="traineesIntro">
         <h2>المتدربين — الجروبات A-Z</h2>
         <p class="hint">شيتات المتدربين لسه ما اتعملتش. دوس على أي جروب واربط لينك شيته
            لما يجهز، والتفعيل هيبقى على شكل شيت بيانات المتدربين:
@@ -253,7 +251,7 @@
       <div id="traineeDetail" hidden>
         <button id="traineeBackBtn" class="btn ghost back-btn" type="button">↩️ كل الجروبات</button>
         <div class="card">
-          <h2 id="traineeTitle"></h2>
+          <h2 id="traineeTitle" tabindex="-1"></h2>
           <p id="traineeStatus" class="hint"></p>
           <div class="link-row">
             <label class="field"><span>لينك شيت المتدربين للجروب</span>
@@ -268,11 +266,13 @@
     </div>
 
     <!-- الكوردينتور -->
-    <div id="coordinatorsPane" hidden>
+    <div id="coordinatorsPane" role="tabpanel" aria-labelledby="tabCoordinators" hidden>
       <div class="card">
         <h2>الكوردينتور — الجروبات A-Z</h2>
         <p class="hint">شيت الكوردينتور والكوادر لسه ما وصلش. اربط لينكه هنا لما يجهز،
            وبعد ما نشوف أعمدته هنفعّل بلوكات الكوردينتور لكل جروب وكارت التواصل.</p>
+        <button id="toggleStaffLinkCoord" class="btn small ghost" type="button" aria-expanded="false" aria-controls="staffLinkBoxCoord">إظهار ربط الشيت</button>
+        <div id="staffLinkBoxCoord" hidden>
         <div class="link-row">
           <label class="field"><span>لينك شيت الكوردينتور والكوادر المشترك</span>
             <input id="staffSheetUrlCoord" type="url" dir="ltr"
@@ -280,17 +280,20 @@
           <button id="saveStaffLinkCoordBtn" class="btn primary" type="button">حفظ الربط</button>
         </div>
         <p id="staffStatusCoord" class="hint"></p>
+        </div>
       </div>
       <div id="coordGrid" class="blocks-grid"></div>
     </div>
 
     <!-- الكوادر -->
-    <div id="cadresPane" hidden>
+    <div id="cadresPane" role="tabpanel" aria-labelledby="tabCadres" hidden>
       <div class="card">
         <h2>الكوادر — الجروبات A-Z</h2>
         <p class="hint">نفس شيت الكوردينتور، بس تاب لوحدها زي ما اتفقنا.
            اربط لينكه هنا لما يجهز، وبعد ما نشوف أعمدته هنفعّل بلوكات الكوادر
            لكل جروب وكارت التواصل.</p>
+        <button id="toggleStaffLinkCadre" class="btn small ghost" type="button" aria-expanded="false" aria-controls="staffLinkBoxCadre">إظهار ربط الشيت</button>
+        <div id="staffLinkBoxCadre" hidden>
         <div class="link-row">
           <label class="field"><span>لينك شيت الكوردينتور والكوادر المشترك</span>
             <input id="staffSheetUrlCadre" type="url" dir="ltr"
@@ -298,6 +301,7 @@
           <button id="saveStaffLinkCadreBtn" class="btn primary" type="button">حفظ الربط</button>
         </div>
         <p id="staffStatusCadre" class="hint"></p>
+        </div>
       </div>
       <div id="cadreGrid" class="blocks-grid"></div>
     </div>
@@ -306,7 +310,7 @@
   <p id="loading" class="loading" hidden>جاري التحميل…</p>
 </main>
 
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
