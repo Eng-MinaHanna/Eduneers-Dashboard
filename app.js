@@ -53,16 +53,24 @@ const LOAD_LABELS = {
   dashTeam: 'تحميل Eduneers Team من الشيت', dashTeamSave: 'حفظ المتقدم في الشيت',
   dashTeamDelete: 'حذف المتقدم من الشيت',
 };
-async function api(action, payload = {}) {
+/* اللي بيشتغل في الخلفية من غير ما مينا يطلبه صامت تماماً:
+   التأكد من الحساب، التحميل التلقائي أول ما الصفحة تفتح،
+   وتسجيل الخروج المحلي. اللي طلبه بنفسه (حفظ/حذف/إضافة/
+   ربط شيت/تحديث يدوي/تسجيل دخول) بس هو اللي يظهر له
+   شريط التقدم لحد «تم» أو الخطأ. */
+const SILENT_ACTIONS = new Set(['me', 'dashReps', 'dashTeam', 'logout']);
+async function api(action, payload = {}, opts = {}) {
   const label = LOAD_LABELS[action] || action;
-  const seq = ++loadSeq;
-  loadStart(label + '…');
+  const visible = opts.show === true ||
+    (opts.silent !== true && !SILENT_ACTIONS.has(action));
+  const seq = visible ? ++loadSeq : 0;
+  if (visible) loadStart(label + '…');
   try {
-    const out = await apiRaw(action, payload);
-    loadDone(label, seq);
+    const out = await apiRaw(action, payload, opts);
+    if (visible) loadDone(label, seq);
     return out;
   } catch (e) {
-    loadFail(label + ': ' + e.message, seq);
+    if (visible) loadFail(label + ': ' + e.message, seq);
     throw e;
   }
 }
@@ -170,6 +178,7 @@ const state = {
   idToken: null, sessionToken: null, me: null,
   universities: [], dataLoaded: false, links: { trainees: {}, staff: "" },
   team: [], teamLoaded: false, currentTeamGroup: null, currentTeamRow: null,
+  cachedSummary: false, teamSummary: null, repsError: "", teamError: "",
   currentUni: null, currentYear: null, currentTraineeGroup: null,
   tab: "reps",
 };
@@ -204,7 +213,52 @@ function idTokenAlive(token) {
 /* كاش الهوية بس عشان الدخول الفوري من غير وميض شاشة دخول.
    بيانات المناديب وأرقامهم مش بتتخزن في المتصفح. */
 function saveCache() {
-  try { localStorage.setItem(CACHE_KEY, JSON.stringify({ me: state.me })); } catch (e) {}
+  try {
+    const prev = readCache() || {};
+    localStorage.setItem(CACHE_KEY, JSON.stringify(
+      { me: state.me, summary: prev.summary || null }));
+  } catch (e) {}
+}
+/* ملخص أرقام وبلوكات بس عشان أول فتح يظهر فوراً من غير وميض
+   فراغ أو «—». أسماء وأرقام تواصل المناديب والمتقدمين مش
+   بتتخزن في المتصفح أبداً. */
+function saveSummary() {
+  try {
+    const prev = readCache() || {};
+    const summary = prev.summary || {};
+    if (state.dataLoaded) {
+      summary.universities = state.universities.map((u) => ({
+        name: u.name, knownReps: u.knownReps, knownSizes: u.knownSizes,
+        priority: u.priority || "", type: u.type || "",
+        responsible: u.responsible || "",
+        cohorts: (u.cohorts || []).map((c) => ({ year: c.year, size: c.size || "" })),
+      }));
+      summary.links = state.links;
+    }
+    if (state.teamLoaded) {
+      const groups = {};
+      state.team.forEach((person) => {
+        const g = (person.group || "?").toUpperCase();
+        groups[g] = groups[g] || { count: 0, top10: 0 };
+        groups[g].count += 1;
+        if (person.top10 === "نعم") groups[g].top10 += 1;
+      });
+      summary.team = { total: state.team.length, groups };
+    }
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ me: state.me, summary }));
+  } catch (e) {}
+}
+function applyCachedSummary() {
+  const cache = readCache();
+  const summary = cache && cache.summary;
+  if (!summary) return;
+  if (!state.dataLoaded && Array.isArray(summary.universities) &&
+      summary.universities.length) {
+    state.universities = summary.universities;
+    if (summary.links) state.links = summary.links;
+    state.cachedSummary = true;
+  }
+  if (!state.teamLoaded && summary.team) state.teamSummary = summary.team;
 }
 function readCache() {
   try { return JSON.parse(localStorage.getItem(CACHE_KEY) || "null"); }
@@ -272,16 +326,16 @@ $("saveBackendBtn").addEventListener("click", () => {
     } catch (e) {}
   }
   refreshBackendSetup();
-  if ((state.sessionToken || state.idToken) && state.me) { show("appView"); loadReps(); }
+  if ((state.sessionToken || state.idToken) && state.me) { show("appView"); loadReps(true); }
   else restoreOrLogin();
 });
 
 /* ---------- الاتصال بالـBackend ---------- */
-async function apiRaw(action, payload = {}) {
+async function apiRaw(action, payload = {}, opts = {}) {
   const url = backendUrl();
   if (!url) throw new Error("رابط الخادم مش موجود في config.js. افتح ⚙️ وراجع إعدادات الربط.");
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 25000);
+  const timer = setTimeout(() => controller.abort(), opts.timeoutMs || 25000);
   let res;
   try {
     res = await fetch(url, {
@@ -295,7 +349,7 @@ async function apiRaw(action, payload = {}) {
   } catch (e) {
     clearTimeout(timer);
     const err = new Error(e && e.name === "AbortError"
-      ? "الخادم ما ردش خلال 25 ثانية، فوقفنا الانتظار بدل ما الصفحة تعلّق."
+      ? "الخادم ما ردش في الوقت المحدد، فوقفنا الانتظار بدل ما الصفحة تعلّق."
       : "مش قادر أوصل للخادم. اتأكد من الرابط ومن النت.");
     err.code = e && e.name === "AbortError" ? "timeout" : "network";
     throw err;
@@ -350,17 +404,24 @@ function showLogin() {
   show("loginView");
   initGoogleButton();
 }
-let gisReady = false;
+let gisReady = false, gisTries = 0;
 function initGoogleButton() {
   if (!window.google || !google.accounts || !google.accounts.id) {
+    if (++gisTries > 20) {
+      $("loginError").textContent =
+        "زر تسجيل دخول Google ما حمّلش. حدّث الصفحة، ولو فضل كده اتأكد إن النت شغال ومفيش مانع إعلانات بيحجب Google.";
+      $("loginError").hidden = false;
+      return;
+    }
     setTimeout(initGoogleButton, 300);
     return;
   }
+  gisTries = 0;
   if (!gisReady) {
     google.accounts.id.initialize({
       client_id: CFG.googleClientId,
       callback: onCredential,
-      auto_select: true,
+      auto_select: false,
     });
     gisReady = true;
   }
@@ -396,7 +457,7 @@ async function onCredential(response) {
   $("loginStatus").hidden = false;
   try {
     try {
-      const data = await api("login");
+      const data = await api("login", {}, { timeoutMs: 15000 });
       saveSession(data.sessionToken);
       saveIdTokenFallback(null);
       state.idToken = null;
@@ -406,16 +467,31 @@ async function onCredential(response) {
       if (e.code !== "unknown_action") throw e;
       saveIdTokenFallback(state.idToken);
     }
-    handleMe(await api("me"));
+    handleMe(await api("me", {}, { timeoutMs: 15000 }));
   } catch (e) {
     $("loginStatus").hidden = true;
-    $("loginError").textContent = e.message;
-    $("loginError").hidden = false;
     clearStoredAuth();
+    clearCache();
+    showLogin();
+    $("loginError").textContent = loginErrorMessage(e);
+    $("loginError").hidden = false;
   }
 }
 
 const ACCOUNT_PROBLEM = "يوجد مشكلة في حسابك، برجاء الرجوع إلى المالك.";
+function loginErrorMessage(e) {
+  if (e.code === "unauthorized")
+    return "الجلسة المحفوظة ما اتعرفتش عند الخادم الحالي، فمسحناها. دوس زرار تسجيل دخول Google تحت عشان تعمل جلسة جديدة.";
+  if (e.code === "not_registered")
+    return "إيميلك مش مسجل في سجل الخادم الحالي. لو ده نشر Backend جديد، شغّل setup مرة واحدة في Apps Script بتاع Eduneers Registry عشان حسابك يتسجل Owner، وبعدين سجّل دخول من جديد.";
+  if (e.code === "disabled")
+    return "حسابك موقوف في سجل الخادم الحالي. راجع تاب Users في Eduneers Registry وخلي حالتك active ودورك Owner.";
+  if (e.code === "server_error")
+    return "الخادم رجّع خطأ داخلي. اتأكد إن Apps Script مربوط بشيت Eduneers Registry نفسه وإن setup اتشغلت مرة، وبعدين جرّب تسجيل الدخول تاني.";
+  if (e.code === "timeout" || e.code === "network")
+    return "مش قادر أوصل للخادم دلوقتي. اتأكد من النت ودوس زرار تسجيل دخول Google للمحاولة من جديد.";
+  return e.message;
+}
 function forceOut(message) {
   clearStoredAuth();
   clearCache();
@@ -424,6 +500,8 @@ function forceOut(message) {
   state.dataLoaded = false;
   state.team = [];
   state.teamLoaded = false;
+  state.cachedSummary = false;
+  state.teamSummary = null;
   renderKpis();
   $("logoutBtn").hidden = true;
   $("userBadge").hidden = true;
@@ -456,14 +534,13 @@ async function restoreOrLogin() {
     show("loginView");
     initGoogleButton();
     $("loginError").hidden = true;
-    $("loginStatus").textContent = "جاري التحقق من حسابك…";
-    $("loginStatus").hidden = false;
+    $("loginStatus").hidden = true;
   }
 
   try {
     if (!session) {
       try {
-        const data = await api("login");
+        const data = await api("login", {}, { silent: true });
         saveSession(data.sessionToken);
         saveIdTokenFallback(null);
         state.idToken = null;
@@ -473,23 +550,42 @@ async function restoreOrLogin() {
         if (e.code !== "unknown_action") throw e;
       }
     }
-    handleMe(await api("me"));
+    handleMe(await api("me", {}, { timeoutMs: 15000 }));
   } catch (e) {
-    if (isAccountGone(e)) { forceOut(ACCOUNT_PROBLEM); return; }
+    if (e.code === "unauthorized" && session && fallback && idTokenAlive(fallback)) {
+      /* جلسة من ريجستري/نشر قديم اترفضت: نمسحها ونجرب تبادل
+         Google token الحي لجلسة جديدة على الخادم الحالي. */
+      saveSession(null);
+      state.idToken = fallback;
+      try {
+        const data = await api("login", {}, { silent: true, timeoutMs: 15000 });
+        saveSession(data.sessionToken);
+        saveIdTokenFallback(null);
+        state.idToken = null;
+        handleMe(data);
+        return;
+      } catch (e2) {
+        forceOut(loginErrorMessage(e2));
+        return;
+      }
+    }
+    if (isAccountGone(e)) { forceOut(loginErrorMessage(e)); return; }
     if (instant) {
-      renderKpis("error");
-      showError(isBackendStale(e) ? OLD_BACKEND_MSG + " (" + e.message + ")"
-        : "مش قادر أتحقق من الخادم دلوقتي. " + e.message, restoreOrLogin);
+      /* تأكد خلفي فشل لسبب عابر أو خادم قديم: ما نزعجش مينا
+         ولا نطرده. البيانات هتحاول توصل في الخلفية، ولو الخادم
+         قديم فعلاً رسالة التحميل هي اللي هتوضح الحل. */
+      loadReps();
     } else {
       $("loginStatus").hidden = true;
-      $("loginError").textContent = e.message;
+      showLogin();
+      $("loginError").textContent = loginErrorMessage(e);
       $("loginError").hidden = false;
     }
   }
 }
 
 async function logout() {
-  try { if (state.sessionToken) await api("logout"); } catch (e) { /* امسح محلياً على أي حال */ }
+  if (state.sessionToken) api("logout").catch(() => {}); /* صامت، والمسح المحلي فوري */
   clearStoredAuth();
   clearCache();
   state.me = null;
@@ -497,6 +593,8 @@ async function logout() {
   state.dataLoaded = false;
   state.team = [];
   state.teamLoaded = false;
+  state.cachedSummary = false;
+  state.teamSummary = null;
   renderKpis();
   $("logoutBtn").hidden = true;
   $("userBadge").hidden = true;
@@ -514,9 +612,11 @@ function enterApp(opts = {}) {
   show("appView");
   const savedTab = localStorage.getItem(TAB_KEY);
   setTab(["reps", "trainees", "coordinators", "cadres", "team"].includes(savedTab) ? savedTab : "reps");
+  applyCachedSummary();
   renderGroupBlocks();
+  renderKpis();
+  renderUniversities();
   if (!opts.skipLoad) loadReps();
-  else { renderKpis("loading"); renderUniversities(); }
 }
 
 /* ---------- التابات ---------- */
@@ -553,31 +653,36 @@ $("mainTabs").addEventListener("keydown", (e) => {
 });
 
 /* ---------- المناديب ---------- */
-async function loadReps() {
-  showError("");
-  if (!state.dataLoaded) { renderKpis("loading"); renderUniversities(); }
+async function loadReps(manual = false) {
+  if (manual) showError("");
   try {
-    const data = await api("dashReps");
+    const data = await api("dashReps", {}, { show: manual });
+    state.repsError = "";
     applyDashData(data);
   } catch (e) {
-    if (isAccountGone(e)) { forceOut(ACCOUNT_PROBLEM); return; }
+    if (isAccountGone(e)) { forceOut(loginErrorMessage(e)); return; }
     if (e.code === "forbidden") {
       $("deniedText").textContent = e.message;
       show("deniedView");
       return;
     }
-    renderKpis("error");
-    if (isBackendStale(e)) {
-      showError(OLD_BACKEND_MSG + " (" + e.message + ")", loadReps);
+    /* فشل خلفي وفيه بيانات ظاهرة: تفضل زي ما هي بهدوء. */
+    if (!manual && (state.dataLoaded || state.cachedSummary) &&
+        e.code !== "unknown_action") return;
+    if (isBackendStale(e) && e.code === "unknown_action") {
+      showError(OLD_BACKEND_MSG + " (" + e.message + ")", () => loadReps(true));
       return;
     }
-    showError(e.message, loadReps);
+    if (manual) { showError(e.message, () => loadReps(true)); return; }
+    state.repsError = e.message;
+    renderKpis("error");
+    renderUniversities();
   }
 }
-$("refreshRepsBtn").addEventListener("click", loadReps);
-$("refreshTraineesBtn").addEventListener("click", loadReps);
-$("refreshCoordBtn").addEventListener("click", loadReps);
-$("refreshCadreBtn").addEventListener("click", loadReps);
+$("refreshRepsBtn").addEventListener("click", () => loadReps(true));
+$("refreshTraineesBtn").addEventListener("click", () => loadReps(true));
+$("refreshCoordBtn").addEventListener("click", () => loadReps(true));
+$("refreshCadreBtn").addEventListener("click", () => loadReps(true));
 
 function applyDashData(data) {
   if (Array.isArray(data.universities)) {
@@ -585,6 +690,8 @@ function applyDashData(data) {
     state.dataLoaded = true;
   }
   if (data.links) state.links = data.links;
+  if (state.dataLoaded) state.cachedSummary = false;
+  saveSummary();
   renderKpis();
   renderUniversities();
   renderGroupBlocks();
@@ -604,8 +711,13 @@ function renderUniversities() {
   $("repsCount").textContent = state.universities.length
     ? `(${state.universities.length} جامعة)` : "";
   $("repsEmpty").hidden = state.universities.length > 0 || !state.dataLoaded;
-  if (!state.dataLoaded && !state.universities.length) {
-    grid.innerHTML = '<p class="empty-note">جاري تحميل الجامعات من الشيت…</p>';
+  if (!state.universities.length) {
+    grid.innerHTML = state.repsError
+      ? '<p class="empty-note">البيانات ما وصلتش من الخادم. ' +
+        '<button class="btn ghost" type="button" id="repsRetryBtn">إعادة المحاولة</button></p>'
+      : "";
+    const retry = $("repsRetryBtn");
+    if (retry) retry.addEventListener("click", () => loadReps(true));
     return;
   }
   grid.innerHTML = state.universities.map((u) => `
@@ -657,7 +769,8 @@ function renderUniDetail(uni) {
         <span class="size-badge">${c.size ? esc(c.size) + " طالب" : "العدد غير معروف"}</span>
         ${c.role ? `<span class="role-badge">${esc(c.role)}</span>` : ""}
       </h3>
-      <div class="sub">${c.name ? esc(c.name) : '<span class="unknown">المندوب غير معروف</span>'}
+      <div class="sub">${!state.dataLoaded ? '<span class="unknown">تفاصيل المندوب لسه بتوصل</span>'
+        : c.name ? esc(c.name) : '<span class="unknown">المندوب غير معروف</span>'}
         ${c.phone ? "<br>في رقم فون مسجل" : ""}
         ${c.link ? "<br>في لينك جروب دفعة" : ""}
       </div>
@@ -693,6 +806,7 @@ function waNumber(phone) {
 }
 
 function renderRepDetail(uni, year, moveFocus = true) {
+  if (!state.dataLoaded) return; /* ملخص محفوظ بس، التفاصيل لسه بتوصل */
   const c = uni.cohorts.find((x) => x.year === year);
   if (!c) return;
   $("repsHome").hidden = true;
@@ -864,15 +978,17 @@ function cohortSizeNumber(size) {
 }
 function renderKpis(status) {
   const set = (id, value) => { const el = $(id); if (el) el.textContent = value; };
-  if (!state.dataLoaded) {
-    const note = status === "error" ? "البيانات ما وصلتش من الخادم"
-      : status === "loading" ? "جاري التحميل من الخادم…"
-      : "لسه مفيش بيانات محمّلة";
+  if (!state.dataLoaded && !state.cachedSummary) {
+    const note = status === "error" ? "البيانات ما وصلتش من الخادم" : "";
     set("kpiUniversities", "—");
     set("kpiReps", "—");
     set("kpiSizes", "—");
     set("kpiGroups", "—");
-    if (!state.teamLoaded) { set("kpiTeam", "—"); set("kpiTeamSub", note); }
+    if (!state.teamLoaded && state.teamSummary) {
+      set("kpiTeam", String(state.teamSummary.total));
+      set("kpiTeamSub", "متقدم من " +
+        Object.keys(state.teamSummary.groups || {}).length + " جروب سابق");
+    } else if (!state.teamLoaded) { set("kpiTeam", "—"); set("kpiTeamSub", note); }
     set("kpiUniversitiesSub", note);
     set("kpiRepsSub", note);
     set("kpiSizesSub", note);
@@ -899,6 +1015,10 @@ function renderKpis(status) {
     set("kpiTeam", String(state.team.length));
     set("kpiTeamSub", "متقدم من " +
       new Set(state.team.map((p) => p.group || "?")).size + " جروب سابق");
+  } else if (state.teamSummary) {
+    set("kpiTeam", String(state.teamSummary.total));
+    set("kpiTeamSub", "متقدم من " +
+      Object.keys(state.teamSummary.groups || {}).length + " جروب سابق");
   }
 }
 
@@ -1104,34 +1224,44 @@ const TEAM_FIELDS = [
   ["why", "ليه عايز ينضم لتيم الشركة؟", "textarea"],
   ["qualifications", "المؤهلات الشخصية", "textarea"],
 ];
-async function loadTeam() {
-  showError("");
+async function loadTeam(manual = false) {
+  if (manual) showError("");
   if (!state.teamLoaded) renderTeamGroups();
   try {
-    const data = await api("dashTeam");
+    const data = await api("dashTeam", {}, { show: manual });
+    state.teamError = "";
     applyTeamData(data);
   } catch (e) {
-    if (isAccountGone(e)) { forceOut(ACCOUNT_PROBLEM); return; }
+    if (isAccountGone(e)) { forceOut(loginErrorMessage(e)); return; }
     if (e.code === "forbidden") {
       $("deniedText").textContent = e.message;
       show("deniedView");
       return;
     }
-    renderKpis("error");
-    renderTeamGroups(e.message);
-    if (isBackendStale(e)) {
-      showError(OLD_BACKEND_MSG + " (" + e.message + ")", loadTeam);
+    if (!manual && (state.teamLoaded || state.teamSummary) &&
+        e.code !== "unknown_action") return;
+    if (isBackendStale(e) && e.code === "unknown_action") {
+      renderTeamGroups(e.message);
+      showError(OLD_BACKEND_MSG + " (" + e.message + ")", () => loadTeam(true));
       return;
     }
-    showError(e.message, loadTeam);
+    if (manual) {
+      renderTeamGroups(e.message);
+      showError(e.message, () => loadTeam(true));
+      return;
+    }
+    state.teamError = e.message;
+    renderTeamGroups(e.message);
   }
 }
-$("refreshTeamBtn").addEventListener("click", loadTeam);
+$("refreshTeamBtn").addEventListener("click", () => loadTeam(true));
 function applyTeamData(data) {
   if (Array.isArray(data.team)) {
     state.team = data.team;
     state.teamLoaded = true;
   }
+  if (state.teamLoaded) state.teamSummary = null;
+  saveSummary();
   renderKpis();
   renderTeamGroups();
   if (state.currentTeamGroup && !$("teamGroupDetail").hidden) {
@@ -1154,12 +1284,26 @@ function teamGroups() {
 function renderTeamGroups(errorText) {
   const grid = $("teamGroupGrid");
   $("teamCount").textContent = state.teamLoaded
-    ? `(${state.team.length} متقدم)` : "";
+    ? `(${state.team.length} متقدم)`
+    : state.teamSummary ? `(${state.teamSummary.total} متقدم)` : "";
   $("teamEmpty").hidden = !(state.teamLoaded && !state.team.length);
+  if (!state.teamLoaded && state.teamSummary && !errorText) {
+    grid.innerHTML = Object.entries(state.teamSummary.groups || {})
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([g, info]) => `
+        <div class="block" aria-hidden="true">
+          <h3>Group ${esc(g)}</h3>
+          <div class="sub">${info.count} متقدم<br>من الأوائل: ${info.top10}</div>
+        </div>`).join("");
+    return;
+  }
   if (!state.teamLoaded) {
-    grid.innerHTML = `<p class="empty-note">${errorText
-      ? "بيانات Eduneers Team ما وصلتش من الخادم. شوف رسالة الخطأ فوق ودوس «إعادة المحاولة»."
-      : "جاري تحميل متقدمي Eduneers Team من الشيت…"}</p>`;
+    grid.innerHTML = errorText
+      ? '<p class="empty-note">بيانات Eduneers Team ما وصلتش من الخادم. ' +
+        '<button class="btn ghost" type="button" id="teamRetryBtn">إعادة المحاولة</button></p>'
+      : "";
+    const retry = $("teamRetryBtn");
+    if (retry) retry.addEventListener("click", () => loadTeam(true));
     return;
   }
   grid.innerHTML = teamGroups().map(([g, people]) => `
