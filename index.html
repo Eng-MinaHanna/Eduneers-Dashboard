@@ -7,7 +7,7 @@
 <meta name="description" content="داش بورد المالك الخاصة: مناديب الجامعات والمتدربين والكوردينتور والكوادر.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="manifest" href="manifest.json?v=11">
+<link rel="manifest" href="manifest.json?v=12">
 <meta name="theme-color" id="themeColorMeta" content="#0c1118">
 <meta name="color-scheme" content="dark light">
 <script>
@@ -29,16 +29,16 @@
 </script>
 <style>html{background:#0c1118}html[data-theme="light"]{background:#f4f6fb}body{background:#0c1118;color:#e9eff5}html[data-theme="light"] body{background:#f4f6fb;color:#1c2333}</style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E🧭%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=11">
+<link rel="stylesheet" href="styles.css?v=12">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="config.js?v=11"></script>
+<script src="config.js?v=12"></script>
 </head>
 <body>
 <header class="topbar">
   <div class="brand">
     <div class="logo" aria-hidden="true">🧭</div>
     <div>
-      <h1>داش بورد Eduneers <span class="version-badge">v11</span></h1>
+      <h1>داش بورد Eduneers <span class="version-badge">v12</span></h1>
       <p>المناديب والمتدربين والكوردينتور والكوادر وEduneers Team — للمالك بس</p>
     </div>
   </div>
@@ -79,12 +79,12 @@
   <div class="side-section">
     <div class="side-section-title">🔗 روابط سريعة</div>
     <a href="https://app.notion.com/p/441528d6032a815b86acc99deb74bd42"><span aria-hidden="true">🗂️</span> داش بورد Eduneers على Notion</a>
-    <a href="https://docs.google.com/spreadsheets/d/1Q5k7xGtmHTZBySWFgPf_cESnUROKOMvC-IdDMcS4pr4/edit"><span aria-hidden="true">📋</span> شيت المناديب 2026-2027</a>
+    <a href="https://docs.google.com/spreadsheets/d/1sW-ERVy9VGhtVcngl9RvqfCyMD8Yue_Q4tp2F_aSgR0/edit"><span aria-hidden="true">📋</span> شيت بيانات طلبة كهرباء — الأصلي المملي</a>
     <a href="https://docs.google.com/spreadsheets/d/1wgkzeJAwLmBzcp3jI4FW_bE0jve06CMHdj7iprNaX5w/edit?gid=272191151#gid=272191151"><span aria-hidden="true">🧑‍🤝‍🧑</span> شيت Eduneers Team 2027</a>
     <button id="sideThemeBtn" type="button"><span aria-hidden="true">🌓</span> تبديل الوضع الفاتح / الغامق</button>
     <button id="sideInstallBtn" type="button" hidden><span aria-hidden="true">📲</span> تثبيت على الشاشة الرئيسية</button>
   </div>
-  <p class="side-foot">داش بورد Eduneers — v11</p>
+  <p class="side-foot">داش بورد Eduneers — v12</p>
 </aside>
 
 <div id="loadBar" class="load-bar" hidden role="status" aria-live="polite">
@@ -195,6 +195,8 @@
               </select></label>
             <label class="field"><span>المسؤول</span>
               <input id="newUniResponsible" type="text" placeholder="اسم المسؤول"></label>
+            <label class="field" id="newUniDepartmentField" hidden><span>القسم</span>
+              <input id="newUniDepartment" type="text" placeholder="كهرباء"></label>
             <button class="btn primary" type="submit">إضافة الجامعة</button>
           </form>
         </div>
@@ -228,10 +230,20 @@
               </select></label>
             <label class="field"><span>المسؤول</span>
               <input id="editUniResponsible" type="text"></label>
+            <label class="field" id="editUniDepartmentField" hidden><span>القسم</span>
+              <input id="editUniDepartment" type="text"></label>
+            <div id="editUniExtraFields" class="form-grid" style="width:100%"></div>
             <button class="btn primary" type="submit">حفظ تعديل الجامعة</button>
           </form>
         </div>
         <div id="cohortGrid" class="blocks-grid"></div>
+        <div class="card" id="uniExtraCard" hidden>
+          <div class="pane-head">
+            <h2>باقي بيانات الجامعة</h2>
+            <button id="toggleUniExtra" class="btn small ghost" type="button" aria-expanded="false" aria-controls="uniExtraBody">إظهار باقي البيانات</button>
+          </div>
+          <div id="uniExtraBody" hidden></div>
+        </div>
       </div>
 
       <div id="repDetail" hidden>
@@ -259,7 +271,7 @@
               <label class="field full"><span>رقم الفون (كل رقم في سطر لو أكتر من رقم)</span>
                 <textarea id="repPhone" rows="2" dir="ltr" inputmode="tel" autocomplete="tel" placeholder="01xxxxxxxxx"></textarea></label>
               <label class="field"><span>عدد الدفعة</span>
-                <input id="repSize" type="number" min="0" step="1" inputmode="numeric"
+                <input id="repSize" type="text" inputmode="numeric"
                        placeholder="غير معروف لو فاضي"></label>
               <label class="field"><span>لينك جروب الدفعة</span>
                 <input id="repLink" type="url" dir="ltr" placeholder="https://chat.whatsapp.com/…"></label>
@@ -416,13 +428,13 @@
 
   <p id="loading" class="loading" hidden>جاري التحميل…</p>
   <footer class="app-foot">
-    داش بورد Eduneers v11 — للمالك بس ·
+    داش بورد Eduneers v12 — للمالك بس ·
     <a href="https://app.notion.com/p/441528d6032a815b86acc99deb74bd42">نسخة Notion</a> ·
-    <a href="https://docs.google.com/spreadsheets/d/1Q5k7xGtmHTZBySWFgPf_cESnUROKOMvC-IdDMcS4pr4/edit">شيت المناديب</a> ·
+    <a href="https://docs.google.com/spreadsheets/d/1sW-ERVy9VGhtVcngl9RvqfCyMD8Yue_Q4tp2F_aSgR0/edit">شيت المناديب</a> ·
     <a href="https://docs.google.com/spreadsheets/d/1wgkzeJAwLmBzcp3jI4FW_bE0jve06CMHdj7iprNaX5w/edit?gid=272191151#gid=272191151">شيت Eduneers Team</a>
   </footer>
 </main>
 
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>

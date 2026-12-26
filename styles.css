@@ -489,3 +489,10 @@ textarea { resize: vertical; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
 }
+
+.status-badge { display:inline-block; padding:2px 9px; border-radius:999px; font-size:.8rem; font-weight:800; border:1px solid var(--border); }
+.status-confirmed { background:rgba(46,160,67,.18); }
+.status-needs_confirm { background:rgba(230,180,0,.22); }
+.status-incomplete { background:rgba(240,140,170,.25); }
+.status-unreachable { background:rgba(220,50,50,.20); }
+.status-not_exists { background:rgba(120,120,120,.30); }
