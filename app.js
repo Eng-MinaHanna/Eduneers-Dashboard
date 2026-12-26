@@ -1671,6 +1671,14 @@ function renderTeamGroups(errorText) {
       focusHeading("teamGroupTitle");
     }));
 }
+function driveThumb(url,size){size=size||200;if(!url)return "";var m=String(url).match(/[?&]id=([\w-]+)/)||String(url).match(/\/d\/([\w-]+)/);return m?"https://drive.google.com/thumbnail?id="+m[1]+"&sz=w"+size:url}
+function personInitials(name){return String(name||"?").trim().split(/\s+/).slice(0,2).map(function(w){return w[0]}).join("")||"?"}
+function avatarHtml(person,size){size=size||56;var src=driveThumb(person.photo,size*2);
+  return '<span class="avatar-wrap" style="width:'+size+'px;height:'+size+'px">'
+  +'<span class="avatar initials" style="font-size:'+Math.round(size*.38)+'px">'+esc(personInitials(person.name))+'</span>'
+  +(src?'<img class="avatar" src="'+esc(src)+'" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">':"")
+  +'</span>'}
+
 function renderTeamGroup(group) {
   const people = state.team.filter(
     (p) => (p.group || "?").toUpperCase() === group);
@@ -1681,7 +1689,7 @@ function renderTeamGroup(group) {
   $("teamGroupMeta").textContent = people.length + " متقدم كانوا في الجروب ده";
   $("teamPeopleGrid").innerHTML = people.length ? people.map((p) => `
     <button class="block" type="button" data-team-row="${p.row}">
-      <h3>${esc(p.name)}</h3>
+      <div class="person-head">${avatarHtml(p)}<h3>${esc(p.name)}</h3></div>
       <div class="sub">${esc(p.university || "")}
         ${p.gradYear ? "<br>تخرج " + esc(p.gradYear) : ""}
         ${p.top10 === "نعم" ? '<br><span class="status-pill">من الأوائل' +
@@ -1736,6 +1744,7 @@ function renderTeamPerson(person, moveFocus = true) {
   $("teamPersonTitle").textContent = person.name;
   const phones = phoneNumbers(person.phone);
   $("teamContact").innerHTML = `
+    <div class="person-head big">${avatarHtml(person,84)}${person.photo ? `<a href="${esc(person.photo)}" target="_blank" rel="noreferrer">فتح الصورة الشخصية</a>` : ""}</div>
     ${phones.length ? "" : '<p class="hint">مفيش رقم موبايل مسجل.</p>'}
     <dl class="kv">
       <dt>كان في جروب</dt><dd>Group ${esc(person.group || "غير معروف")}</dd>
