@@ -113,8 +113,17 @@ function readBackendOverride() {
     }
   } catch (e) {}
 })();
-const SESSION_KEY = "eduneers_shared_session";
-const IDTOKEN_KEY = "eduneers_id_token_fallback";
+/* جلسة الداش بورد معزولة بمفتاح خاص مرتبط برابط الـBackend الحالي.
+   المواقع الشقيقة لسه على رابط Backend قديم وبتشارك مفتاح الجلسة
+   المشترك: جلسة اتعملت على النشر الجديد ما بتتعرفش عندها، فكانت
+   بتمسح المفتاح المشترك وتخرّج الداش بورد بعد ثواني من الدخول.
+   الداش بورد بتكتب جلستها هنا بس، وبتقرأ المفتاح المشترك كمحاولة
+   دخول مشترك لو مفيش جلسة خاصة، من غير ما تمسحه أبداً. لما كل
+   المواقع تتوحد على نفس الرابط يرجع الدخول المشترك كاملاً. */
+const SESSION_KEY = "eduneers_dashboard_session";
+const SHARED_SESSION_KEY = "eduneers_shared_session";
+const IDTOKEN_KEY = "eduneers_dashboard_id_token_fallback";
+const SHARED_IDTOKEN_KEY = "eduneers_id_token_fallback";
 const CACHE_KEY = "eduneers_dashboard_me_cache";
 const TAB_KEY = "eduneers_dashboard_tab";
 /* مفاتيح الثيم بتاعة باقي مواقع Eduneers على نفس الدومين:
@@ -178,7 +187,7 @@ const state = {
   idToken: null, sessionToken: null, me: null,
   universities: [], dataLoaded: false, links: { trainees: {}, staff: "" },
   team: [], teamLoaded: false, currentTeamGroup: null, currentTeamRow: null,
-  cachedSummary: false, teamSummary: null, repsError: "", teamError: "",
+  cachedSummary: false, teamSummary: null, repsError: "", teamError: "", ownSession: false,
   currentUni: null, currentUniId: null, currentYear: null, currentTraineeGroup: null,
   repsSource: "",
   tab: "reps",
@@ -191,15 +200,34 @@ function esc(s) {
 }
 
 /* ---------- الجلسة المشتركة ---------- */
+function readOwnSession() {
+  try {
+    const o = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+    if (o && o.token && o.backend === backendUrl()) return o.token;
+  } catch (e) {}
+  return null;
+}
 function saveSession(token) {
+  const prev = state.sessionToken;
   state.sessionToken = token || null;
-  /* الكتابة عند التغيير بس: إعادة كتابة نفس القيمة أو مسح مفتاح
-     مش موجود بتفجّر حدث storage في تابات Eduneers التانية،
-     وكل تاب يعيد تحميل نفسه ويكتب تاني، فتدخل الصفحات في
-     لفة إعادة تحميل ما بتخلصش وزرار Google ما يلحقش يشتغل. */
-  const cur = localStorage.getItem(SESSION_KEY);
-  if (token && cur !== token) localStorage.setItem(SESSION_KEY, token);
-  else if (!token && cur !== null) localStorage.removeItem(SESSION_KEY);
+  state.ownSession = !!token;
+  /* الكتابة عند التغيير بس عشان ما نفجّرش حدث storage في تابات
+     تانية من غير داعي. الجلسة بتتكتب في مفتاح الداش بورد الخاص
+     المرتبط برابط الـBackend، ومش في المفتاح المشترك، عشان موقع
+     شقيق على Backend قديم ما يرفضهاش ويمسحها ويخرّجنا. */
+  const cur = readOwnSession();
+  if (token && cur !== token) {
+    localStorage.setItem(SESSION_KEY,
+      JSON.stringify({ token, backend: backendUrl() }));
+  } else if (!token && localStorage.getItem(SESSION_KEY) !== null) {
+    localStorage.removeItem(SESSION_KEY);
+  }
+  /* لو المفتاح المشترك شايل نفس جلستنا القديمة (قبل العزل) نمسحه
+     مع الخروج بس، وأي جلسة تانية فيه بتاعة المواقع الشقيقة ما
+     تتلمسش. */
+  if (!token && prev && localStorage.getItem(SHARED_SESSION_KEY) === prev) {
+    localStorage.removeItem(SHARED_SESSION_KEY);
+  }
 }
 function saveIdTokenFallback(token) {
   const cur = localStorage.getItem(IDTOKEN_KEY);
@@ -386,6 +414,32 @@ const OLD_BACKEND_MSG =
   "وبعدين Deploy ← Manage deployments ← New version، وارجع دوس «إعادة المحاولة».";
 const isBackendStale = (e) =>
   ["unknown_action", "timeout", "network", "bad_response"].includes(e && e.code);
+/* رسالة خطأ بيانات دقيقة بالسبب وخطوة الحل، بدل «البيانات ما
+   وصلتش» العامة اللي كانت بتخفي سبب الخادم الحقيقي. */
+function dataErrorMessage(e, what) {
+  const code = e && e.code ? String(e.code) : "";
+  if (code === "sheet_access" || code === "sheet_tab_missing") {
+    return "مش قادر أوصل لشيت " + what + " من حساب الـBackend. " +
+      "الحل: افتح الشيت وشاركه بصلاحية Editor مع الحساب اللي مشغّل " +
+      "الـApps Script (الحساب اللي عمل النشر)، واتأكد إن التبويب " +
+      "المطلوب موجود بنفس اسمه، وبعدين دوس «إعادة المحاولة». " +
+      "(" + (e.message || code) + ")";
+  }
+  if (code === "server_error") {
+    return "الخادم رجّع خطأ داخلي وهو بيقرأ " + what + ". " +
+      "السبب المرجح صلاحية وصول الشيت لحساب الـBackend أو بنية " +
+      "الشيت. شارك الشيت Editor مع حساب النشر ودوس «إعادة المحاولة»، " +
+      "ولو فضل الخطأ يبقى الـBackend محتاج تحديث Code.gs. (" +
+      (e.message || code) + ")";
+  }
+  if (code === "unknown_action") return OLD_BACKEND_MSG + " (" + e.message + ")";
+  if (code === "timeout" || code === "network" || code === "bad_response") {
+    return (e.message || "مش قادر أوصل للخادم.") +
+      " اتأكد من النت ودوس «إعادة المحاولة».";
+  }
+  return (e && e.message ? e.message : "حصل خطأ غير معروف.") +
+    (code ? " (" + code + ")" : "");
+}
 let retryAction = null;
 function showError(msg, retryFn) {
   $("appErrorText").textContent = msg || "";
@@ -564,8 +618,13 @@ const isAccountGone = (e) =>
   ["unauthorized", "not_registered", "disabled"].includes(e.code);
 
 async function restoreOrLogin() {
-  const session = localStorage.getItem(SESSION_KEY);
-  const fallback = localStorage.getItem(IDTOKEN_KEY);
+  /* الجلسة الخاصة الأول، وبعدها المشتركة كمحاولة دخول مشترك.
+     المشتركة ما بتتمسحش من هنا أبداً: دي بتاعة المواقع الشقيقة. */
+  const own = readOwnSession();
+  const session = own || localStorage.getItem(SHARED_SESSION_KEY);
+  state.ownSession = !!own;
+  const fallback = localStorage.getItem(IDTOKEN_KEY) ||
+    localStorage.getItem(SHARED_IDTOKEN_KEY);
   if (!session && !(fallback && idTokenAlive(fallback))) {
     clearStoredAuth();
     clearCache();
@@ -718,12 +777,10 @@ async function loadReps(manual = false) {
     /* فشل خلفي وفيه بيانات ظاهرة: تفضل زي ما هي بهدوء. */
     if (!manual && (state.dataLoaded || state.cachedSummary) &&
         e.code !== "unknown_action") return;
-    if (isBackendStale(e) && e.code === "unknown_action") {
-      showError(OLD_BACKEND_MSG + " (" + e.message + ")", () => loadReps(true));
-      return;
-    }
-    if (manual) { showError(e.message, () => loadReps(true)); return; }
-    state.repsError = e.message;
+    /* مفيش بيانات ظاهرة: السبب الحقيقي يظهر فوراً حتى لو التحميل
+       كان تلقائياً، لأنه محتاج خطوة من مينا. */
+    state.repsError = dataErrorMessage(e, "المناديب");
+    showError(state.repsError, () => loadReps(true));
     renderKpis("error");
     renderUniversities();
   }
@@ -791,7 +848,7 @@ function renderUniversities() {
   if (!state.universities.length) {
     $("uniLegend").hidden = true;
     grid.innerHTML = state.repsError
-      ? '<p class="empty-note">البيانات ما وصلتش من الخادم. ' +
+      ? '<p class="empty-note">' + esc(state.repsError) + ' ' +
         '<button class="btn ghost" type="button" id="repsRetryBtn">إعادة المحاولة</button></p>'
       : "";
     const retry = $("repsRetryBtn");
@@ -1141,7 +1198,7 @@ function cohortSizeNumber(size) {
 function renderKpis(status) {
   const set = (id, value) => { const el = $(id); if (el) el.textContent = value; };
   if (!state.dataLoaded && !state.cachedSummary) {
-    const note = status === "error" ? "البيانات ما وصلتش من الخادم" : "";
+    const note = status === "error" ? "شوف رسالة الخطأ فوق" : "";
     set("kpiUniversities", "—");
     set("kpiReps", "—");
     set("kpiSizes", "—");
@@ -1405,18 +1462,9 @@ async function loadTeam(manual = false) {
     }
     if (!manual && (state.teamLoaded || state.teamSummary) &&
         e.code !== "unknown_action") return;
-    if (isBackendStale(e) && e.code === "unknown_action") {
-      renderTeamGroups(e.message);
-      showError(OLD_BACKEND_MSG + " (" + e.message + ")", () => loadTeam(true));
-      return;
-    }
-    if (manual) {
-      renderTeamGroups(e.message);
-      showError(e.message, () => loadTeam(true));
-      return;
-    }
-    state.teamError = e.message;
-    renderTeamGroups(e.message);
+    state.teamError = dataErrorMessage(e, "Eduneers Team");
+    renderTeamGroups(state.teamError);
+    showError(state.teamError, () => loadTeam(true));
   }
 }
 $("refreshTeamBtn").addEventListener("click", () => loadTeam(true));
@@ -1464,7 +1512,7 @@ function renderTeamGroups(errorText) {
   }
   if (!state.teamLoaded) {
     grid.innerHTML = errorText
-      ? '<p class="empty-note">بيانات Eduneers Team ما وصلتش من الخادم. ' +
+      ? '<p class="empty-note">' + esc(errorText) + ' ' +
         '<button class="btn ghost" type="button" id="teamRetryBtn">إعادة المحاولة</button></p>'
       : "";
     const retry = $("teamRetryBtn");
@@ -1710,13 +1758,23 @@ window.addEventListener('storage', (e) => {
     applyTheme(e.newValue, false);
     return;
   }
-  if (e.key !== 'eduneers_shared_session') return;
-  /* من غير location.reload: إعادة التحميل مع كتابة الجلسة في
-     التابات التانية كانت بتعمل لفة ما بتخلصش. التغيير الحقيقي
-     بس يتعامل معاه هنا في مكانه، وبصمت. */
+  if (e.key === SESSION_KEY) {
+    /* مزامنة بين تابات الداش بورد نفسها بس. */
+    const next = readOwnSession();
+    if (next === (state.sessionToken || null)) return;
+    if (next) { state.sessionToken = next; state.ownSession = true; restoreOrLogin(); }
+    else if (state.me && state.ownSession) {
+      forceOut("اتسجل خروجك من تاب داش بورد تانية، فخرجت من هنا كمان.");
+    }
+    return;
+  }
+  if (e.key !== SHARED_SESSION_KEY) return;
+  /* جلسة خاصة شغالة: أي تغيير في المفتاح المشترك (موقع شقيق على
+     Backend قديم رفض جلستنا أو خرج) ما يخرّجناش من هنا. */
+  if (state.ownSession && state.sessionToken) return;
   const next = e.newValue || null;
   if (next === (state.sessionToken || null)) return;
-  if (next) { state.sessionToken = next; restoreOrLogin(); }
+  if (next) restoreOrLogin();
   else if (state.me) forceOut("اتسجل خروجك من موقع Eduneers تاني، فخرجت من هنا كمان.");
 });
 /* eduneers_shared_session_sync */
