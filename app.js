@@ -1330,7 +1330,9 @@ function cohortSizeNumber(size) {
     .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
     .replace(/[,،\s]/g, "");
   const match = western.match(/\d+/);
-  return match ? Number(match[0]) : 0;
+  if (!match) return 0;
+  const n = Number(match[0]);
+  return n >= 1 && n <= 5000 ? n : 0; // "220 / 217" = 220؛ رقم شبه تليفون بيترفض
 }
 function renderKpis(status) {
   const set = (id, value) => { const el = $(id); if (el) el.textContent = value; };
