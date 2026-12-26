@@ -192,12 +192,18 @@ function esc(s) {
 /* ---------- الجلسة المشتركة ---------- */
 function saveSession(token) {
   state.sessionToken = token || null;
-  if (token) localStorage.setItem(SESSION_KEY, token);
-  else localStorage.removeItem(SESSION_KEY);
+  /* الكتابة عند التغيير بس: إعادة كتابة نفس القيمة أو مسح مفتاح
+     مش موجود بتفجّر حدث storage في تابات Eduneers التانية،
+     وكل تاب يعيد تحميل نفسه ويكتب تاني، فتدخل الصفحات في
+     لفة إعادة تحميل ما بتخلصش وزرار Google ما يلحقش يشتغل. */
+  const cur = localStorage.getItem(SESSION_KEY);
+  if (token && cur !== token) localStorage.setItem(SESSION_KEY, token);
+  else if (!token && cur !== null) localStorage.removeItem(SESSION_KEY);
 }
 function saveIdTokenFallback(token) {
-  if (token) localStorage.setItem(IDTOKEN_KEY, token);
-  else localStorage.removeItem(IDTOKEN_KEY);
+  const cur = localStorage.getItem(IDTOKEN_KEY);
+  if (token && cur !== token) localStorage.setItem(IDTOKEN_KEY, token);
+  else if (!token && cur !== null) localStorage.removeItem(IDTOKEN_KEY);
 }
 function clearStoredAuth() {
   saveSession(null);
@@ -404,13 +410,20 @@ function showLogin() {
   show("loginView");
   initGoogleButton();
 }
-let gisReady = false, gisTries = 0;
+let gisReady = false, gisRendered = false, gisTries = 0;
+function showGoogleFallback(msg) {
+  $("googleFallbackBtn").hidden = false;
+  if (msg) { $("loginError").textContent = msg; $("loginError").hidden = false; }
+}
 function initGoogleButton() {
+  /* التهيئة والرسم مرة واحدة بس في حاوية ثابتة، زي المواقع
+     الشقيقة. إعادة الرسم عند كل showLogin كانت بتمسح iframe
+     الزرار وترسمه من جديد، فالضغطة ما توصلش أبداً. */
+  if (gisRendered) return;
   if (!window.google || !google.accounts || !google.accounts.id) {
     if (++gisTries > 20) {
-      $("loginError").textContent =
-        "زر تسجيل دخول Google ما حمّلش. حدّث الصفحة، ولو فضل كده اتأكد إن النت شغال ومفيش مانع إعلانات بيحجب Google.";
-      $("loginError").hidden = false;
+      showGoogleFallback(
+        "زر تسجيل دخول Google ما حمّلش. حدّث الصفحة، ولو فضل كده اتأكد إن النت شغال ومفيش مانع إعلانات بيحجب Google، أو دوس الزرار الاحتياطي تحت.");
       return;
     }
     setTimeout(initGoogleButton, 300);
@@ -425,13 +438,43 @@ function initGoogleButton() {
     });
     gisReady = true;
   }
-  $("googleBtn").innerHTML = "";
   google.accounts.id.renderButton($("googleBtn"), {
     theme: "filled_blue", size: "large", text: "signin_with", locale: "ar",
     width: Math.min(300, Math.max(240, window.innerWidth - 72)),
   });
+  gisRendered = true;
+  /* لو iframe الزرار ما ظهرش في ثواني، الزرار الاحتياطي يظهر
+     بدل ما تفضل الشاشة من غير طريقة دخول. */
+  setTimeout(() => {
+    if (!$("googleBtn").querySelector("iframe, [role=button]"))
+      showGoogleFallback();
+  }, 4000);
 }
-
+$("googleFallbackBtn").addEventListener("click", () => {
+  $("loginError").hidden = true;
+  if (!window.google || !google.accounts || !google.accounts.id) {
+    showGoogleFallback("مكتبة Google لسه ما حمّلتش. اتأكد من النت وحدّث الصفحة.");
+    return;
+  }
+  if (!gisReady) {
+    google.accounts.id.initialize({
+      client_id: CFG.googleClientId, callback: onCredential, auto_select: false,
+    });
+    gisReady = true;
+  }
+  google.accounts.id.prompt((n) => {
+    if (n.isNotDisplayed() || n.isSkippedMoment()) {
+      const reason = n.getNotDisplayedReason ? n.getNotDisplayedReason()
+        : (n.getSkippedReason ? n.getSkippedReason() : "");
+      showGoogleFallback(
+        reason === "suppressed_by_user"
+          ? "Google حجب نافذة الدخول لأنها اتقفلت كذا مرة قبل كده. حدّث الصفحة ودوس زرار Google الرسمي، أو اسمح بالنوافذ المنبثقة للموقع ده."
+          : reason === "opt_out_or_no_session"
+            ? "مفيش حساب Google مسجل دخول في المتصفح ده. سجّل دخولك في Google الأول وبعدين ارجع دوس الزرار."
+            : "نافذة دخول Google ما ظهرتش. اسمح بالنوافذ المنبثقة للموقع ده وجرّب تاني، أو حدّث الصفحة.");
+    }
+  });
+});
 function handleMe(data, opts = {}) {
   state.me = data.user;
   $("loginStatus").hidden = true;
@@ -523,7 +566,7 @@ async function restoreOrLogin() {
     showLogin();
     return;
   }
-  if (session) saveSession(session);
+  if (session) state.sessionToken = session; /* من غير إعادة كتابة: ما نفجّرش storage في التابات التانية */
   else state.idToken = fallback;
 
   const cache = readCache();
@@ -1546,6 +1589,12 @@ window.addEventListener('storage', (e) => {
     return;
   }
   if (e.key !== 'eduneers_shared_session') return;
-  location.reload();
+  /* من غير location.reload: إعادة التحميل مع كتابة الجلسة في
+     التابات التانية كانت بتعمل لفة ما بتخلصش. التغيير الحقيقي
+     بس يتعامل معاه هنا في مكانه، وبصمت. */
+  const next = e.newValue || null;
+  if (next === (state.sessionToken || null)) return;
+  if (next) { state.sessionToken = next; restoreOrLogin(); }
+  else if (state.me) forceOut("اتسجل خروجك من موقع Eduneers تاني، فخرجت من هنا كمان.");
 });
 /* eduneers_shared_session_sync */
