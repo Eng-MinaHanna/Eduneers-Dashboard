@@ -3,5 +3,5 @@
 // بتتقرأ حياً من الشيتات عن طريق الـBackend بعد التحقق إنك المالك.
 window.EDUNEERS_DASHBOARD_CONFIG = {
   googleClientId: "1063537921701-5amqoj2gj4vp0ospec6i8fnm82ln9snu.apps.googleusercontent.com",
-  backendUrl: "https://script.google.com/macros/s/AKfycbw0m-sFuFIUk31jMGmNOEQRAdUuUGhu15dGAe8E8NQ5HzMEFmXuYShdeSdYGrpVWpQz/exec"
+  backendUrl: "https://script.google.com/macros/s/AKfycbyCEpA_iIgo5DwAbO_uzW72DKPEKADEguv-u9iFeKAUqs2oUHWk8zsT36B2ET4QUqcG/exec"
 };
