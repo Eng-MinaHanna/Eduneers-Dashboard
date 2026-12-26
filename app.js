@@ -58,7 +58,7 @@ const LOAD_LABELS = {
    وتسجيل الخروج المحلي. اللي طلبه بنفسه (حفظ/حذف/إضافة/
    ربط شيت/تحديث يدوي/تسجيل دخول) بس هو اللي يظهر له
    شريط التقدم لحد «تم» أو الخطأ. */
-const SILENT_ACTIONS = new Set(['me', 'dashReps', 'dashTeam', 'logout']);
+const SILENT_ACTIONS = new Set(['me', 'dashReps', 'dashTeam', 'dashTeamPhoto', 'logout']);
 async function api(action, payload = {}, opts = {}) {
   const label = LOAD_LABELS[action] || action;
   const visible = opts.show === true ||
@@ -1671,12 +1671,38 @@ function renderTeamGroups(errorText) {
       focusHeading("teamGroupTitle");
     }));
 }
-function driveThumb(url,size){size=size||200;if(!url)return "";var m=String(url).match(/[?&]id=([\w-]+)/)||String(url).match(/\/d\/([\w-]+)/);return m?"https://drive.google.com/thumbnail?id="+m[1]+"&sz=w"+size:url}
+/* صور الفورم مش مشاركة «أي حد معاه اللينك»، فالمتصفح ما يقدرش
+   يعرضها من Drive مباشرة (بيتحول لصفحة دخول Google). بتتجاب من
+   الباك إند بالجلسة (dashTeamPhoto) وترجع data URI. لو الباك إند
+   لسه قديم، بنوقف المحاولات ونعرض الحروف الأولى. */
+function driveFileId(url){var m=String(url||"").match(/[?&]id=([\w-]+)/)||String(url||"").match(/\/d\/([\w-]+)/);return m?m[1]:""}
+const photoCache=new Map();let photoProxyDown=false,photoRunning=0;const photoQueue=[];
+function photoSlot(){return new Promise(function(res){const run=function(){if(photoRunning<4){photoRunning++;res()}else photoQueue.push(run)};run()})}
+function fetchPhoto(fileId){
+  if(photoCache.has(fileId))return photoCache.get(fileId);
+  const p=(async function(){if(photoProxyDown)return null;await photoSlot();
+    try{const d=await api("dashTeamPhoto",{fileId},{silent:true});return d.dataUri||null}
+    catch(e){if(e.code==="unknown_action")photoProxyDown=true;return null}
+    finally{photoRunning--;const n=photoQueue.shift();if(n)n()}})();
+  photoCache.set(fileId,p);return p}
+function hydratePhotos(root){
+  (root||document).querySelectorAll("img[data-photo-id]").forEach(function(img){
+    const id=img.dataset.photoId;delete img.dataset.photoId;
+    const load=function(){fetchPhoto(id).then(function(u){
+      if(u){img.src=u;img.hidden=false}else img.remove()})};
+    if("IntersectionObserver"in window){
+      const io=new IntersectionObserver(function(es){
+        if(es.some(function(e){return e.isIntersecting})){io.disconnect();load()}
+      },{rootMargin:"200px"});
+      io.observe(img);
+    }else load();
+  });
+}
 function personInitials(name){return String(name||"?").trim().split(/\s+/).slice(0,2).map(function(w){return w[0]}).join("")||"?"}
-function avatarHtml(person,size){size=size||56;var src=driveThumb(person.photo,size*2);
+function avatarHtml(person,size){size=size||56;var id=driveFileId(person.photo);
   return '<span class="avatar-wrap" style="width:'+size+'px;height:'+size+'px">'
   +'<span class="avatar initials" style="font-size:'+Math.round(size*.38)+'px">'+esc(personInitials(person.name))+'</span>'
-  +(src?'<img class="avatar" src="'+esc(src)+'" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">':"")
+  +(id?'<img class="avatar" data-photo-id="'+esc(id)+'" alt="" hidden onerror="this.remove()">':"")
   +'</span>'}
 
 function renderTeamGroup(group) {
@@ -1697,6 +1723,7 @@ function renderTeamGroup(group) {
       </div>
     </button>`).join("")
     : '<p class="empty-note">مفيش متقدمين في الجروب ده.</p>';
+  hydratePhotos($("teamPeopleGrid"));
   $("teamPeopleGrid").querySelectorAll("[data-team-row]").forEach((btn) =>
     btn.addEventListener("click", () => openTeamPerson(Number(btn.dataset.teamRow))));
 }
@@ -1754,6 +1781,7 @@ function renderTeamPerson(person, moveFocus = true) {
       ${person.top10 ? `<dt>من الأوائل</dt><dd>${esc(person.top10)}${person.rank ? " — الترتيب: " + esc(person.rank) : ""}</dd>` : ""}
       ${person.photo ? `<dt>الصورة</dt><dd><a href="${esc(person.photo)}">فتح الصورة الشخصية</a></dd>` : ""}
     </dl>`;
+  hydratePhotos($("teamContact"));
   $("teamActions").innerHTML = phones.map((phone) => `
     <div class="phone-actions">
       <div class="phone-line">${esc(phone)}</div>
