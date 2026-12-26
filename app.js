@@ -755,6 +755,7 @@ function renderUniversities() {
     ? `(${state.universities.length} جامعة)` : "";
   $("repsEmpty").hidden = state.universities.length > 0 || !state.dataLoaded;
   if (!state.universities.length) {
+    $("uniLegend").hidden = true;
     grid.innerHTML = state.repsError
       ? '<p class="empty-note">البيانات ما وصلتش من الخادم. ' +
         '<button class="btn ghost" type="button" id="repsRetryBtn">إعادة المحاولة</button></p>'
@@ -763,9 +764,31 @@ function renderUniversities() {
     if (retry) retry.addEventListener("click", () => loadReps(true));
     return;
   }
-  grid.innerHTML = state.universities.map((u) => `
-    <button class="block" type="button" data-uni="${esc(u.name)}">
-      <h3>${esc(u.name)}</h3>
+  const uniStatus = (u) => {
+    const n = Math.max(0, Math.min(4, Number(u.knownReps) || 0));
+    if (n >= 4) return { cls: "uni-complete", label: "مكتملة ✅" };
+    if (n >= 1) return { cls: "uni-partial-" + n, label: "شغالين فيها" };
+    return { cls: "uni-none", label: "لسه مفيش حد" };
+  };
+  const counts = { complete: 0, partial: 0, none: 0 };
+  state.universities.forEach((u) => {
+    const n = Number(u.knownReps) || 0;
+    if (n >= 4) counts.complete++;
+    else if (n >= 1) counts.partial++;
+    else counts.none++;
+  });
+  const legend = $("uniLegend");
+  legend.hidden = false;
+  legend.innerHTML =
+    `<span class="uni-legend-item uni-complete"><i></i>مكتملة (${counts.complete})</span>` +
+    `<span class="uni-legend-item uni-partial-2"><i></i>شغالين فيها (${counts.partial})</span>` +
+    `<span class="uni-legend-item uni-none"><i></i>لسه مفيش حد (${counts.none})</span>`;
+  grid.innerHTML = state.universities.map((u) => {
+    const st = uniStatus(u);
+    return `
+    <button class="block uni-block ${st.cls}" type="button" data-uni="${esc(u.name)}"
+      aria-label="${esc(u.name)} — ${st.label} — المناديب المعروفين ${Number(u.knownReps) || 0} من 4">
+      <h3>${esc(u.name)} <span class="uni-status-badge">${st.label}</span></h3>
       <div class="sub">
         المناديب المعروفين: ${u.knownReps} من 4<br>
         أعداد الدفعات المعروفة: ${u.knownSizes} من 4
@@ -775,7 +798,8 @@ function renderUniversities() {
       </div>
       <div class="uni-progress" aria-hidden="true"><i style="width:${(Number(u.knownReps) || 0) * 25}%"></i></div>
       <div class="uni-progress-label">اكتمال المناديب ${Number(u.knownReps) || 0} من 4</div>
-    </button>`).join("");
+    </button>`;
+  }).join("");
   grid.querySelectorAll("[data-uni]").forEach((btn) =>
     btn.addEventListener("click", () => openUni(btn.dataset.uni)));
 }
