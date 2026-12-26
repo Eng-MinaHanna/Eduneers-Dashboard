@@ -50,6 +50,8 @@ const LOAD_LABELS = {
   dashReps: 'تحميل المناديب من الشيت', dashRepSave: 'حفظ المندوب في الشيت',
   dashRepDelete: 'حذف المندوب من الشيت', dashAddUniversity: 'إضافة الجامعة في الشيت',
   dashUniversitySave: 'حفظ تعديل الجامعة', dashSetLink: 'حفظ ربط الشيت',
+  dashTeam: 'تحميل Eduneers Team من الشيت', dashTeamSave: 'حفظ المتقدم في الشيت',
+  dashTeamDelete: 'حذف المتقدم من الشيت',
 };
 async function api(action, payload = {}) {
   const label = LOAD_LABELS[action] || action;
@@ -138,6 +140,7 @@ const $ = (id) => document.getElementById(id);
 const state = {
   idToken: null, sessionToken: null, me: null,
   universities: [], dataLoaded: false, links: { trainees: {}, staff: "" },
+  team: [], teamLoaded: false, currentTeamGroup: null, currentTeamRow: null,
   currentUni: null, currentYear: null, currentTraineeGroup: null,
   tab: "reps",
 };
@@ -355,6 +358,8 @@ function forceOut(message) {
   state.me = null;
   state.universities = [];
   state.dataLoaded = false;
+  state.team = [];
+  state.teamLoaded = false;
   renderKpis();
   $("logoutBtn").hidden = true;
   $("userBadge").hidden = true;
@@ -426,6 +431,8 @@ async function logout() {
   state.me = null;
   state.universities = [];
   state.dataLoaded = false;
+  state.team = [];
+  state.teamLoaded = false;
   renderKpis();
   $("logoutBtn").hidden = true;
   $("userBadge").hidden = true;
@@ -442,7 +449,7 @@ function enterApp(opts = {}) {
   $("logoutBtn").hidden = false;
   show("appView");
   const savedTab = localStorage.getItem(TAB_KEY);
-  setTab(["reps", "trainees", "coordinators", "cadres"].includes(savedTab) ? savedTab : "reps");
+  setTab(["reps", "trainees", "coordinators", "cadres", "team"].includes(savedTab) ? savedTab : "reps");
   renderGroupBlocks();
   if (!opts.skipLoad) loadReps();
   else { renderKpis("loading"); renderUniversities(); }
@@ -450,7 +457,7 @@ function enterApp(opts = {}) {
 
 /* ---------- التابات ---------- */
 const TAB_IDS = { reps: "tabReps", trainees: "tabTrainees",
-  coordinators: "tabCoordinators", cadres: "tabCadres" };
+  coordinators: "tabCoordinators", cadres: "tabCadres", team: "tabTeam" };
 function setTab(which) {
   state.tab = which;
   try { localStorage.setItem(TAB_KEY, which); } catch (e) {}
@@ -462,13 +469,16 @@ function setTab(which) {
   $("traineesPane").hidden = which !== "trainees";
   $("coordinatorsPane").hidden = which !== "coordinators";
   $("cadresPane").hidden = which !== "cadres";
+  $("teamPane").hidden = which !== "team";
+  if (which === "team" && !state.teamLoaded) loadTeam();
 }
 $("tabReps").addEventListener("click", () => setTab("reps"));
 $("tabTrainees").addEventListener("click", () => setTab("trainees"));
 $("tabCoordinators").addEventListener("click", () => setTab("coordinators"));
 $("tabCadres").addEventListener("click", () => setTab("cadres"));
+$("tabTeam").addEventListener("click", () => setTab("team"));
 $("mainTabs").addEventListener("keydown", (e) => {
-  const order = ["reps", "trainees", "coordinators", "cadres"];
+  const order = ["reps", "trainees", "coordinators", "cadres", "team"];
   const i = order.indexOf(state.tab);
   let next = null;
   if (e.key === "ArrowLeft") next = order[(i + 1) % order.length];
@@ -798,6 +808,7 @@ function renderKpis(status) {
     set("kpiReps", "—");
     set("kpiSizes", "—");
     set("kpiGroups", "—");
+    if (!state.teamLoaded) { set("kpiTeam", "—"); set("kpiTeamSub", note); }
     set("kpiUniversitiesSub", note);
     set("kpiRepsSub", note);
     set("kpiSizesSub", note);
@@ -820,6 +831,11 @@ function renderKpis(status) {
   set("kpiGroups", linkedGroups + " من 26");
   set("kpiStaff", "شيت الكوردينتور/الكوادر: " +
     (state.links.staff ? "مربوط" : "لسه ما اتوصلش"));
+  if (state.teamLoaded) {
+    set("kpiTeam", String(state.team.length));
+    set("kpiTeamSub", "متقدم من " +
+      new Set(state.team.map((p) => p.group || "?")).size + " جروب سابق");
+  }
 }
 
 /* تطبيع عربي للبحث: تجاهل الهمزات والتشكيل والتطويل، وتوحيد ة/ه وى/ي والأرقام المشرقية */
@@ -873,6 +889,16 @@ $("globalSearch").addEventListener("input", () => {
       }
     });
   });
+  state.team.forEach((person) => {
+    const hay = normalizeSearchText([person.name, person.phone, person.email,
+      person.university, person.group, "Group " + person.group, person.gradYear,
+      person.rank, person.military, person.why, person.qualifications].join(" "));
+    if (hay.includes(q)) {
+      hits.push({ title: person.name,
+        sub: `Eduneers Team — كان في Group ${person.group || "؟"} — ${person.university || ""}`,
+        teamRow: person.row });
+    }
+  });
   const groupQuery = raw.trim().toLowerCase()
     .replace(/^(group|جروب)\s*/i, "").trim().toUpperCase();
   if (/^[A-Z]$/.test(groupQuery)) {
@@ -893,6 +919,7 @@ $("globalSearch").addEventListener("input", () => {
     btn.addEventListener("click", () => {
       const hit = hits[Number(btn.dataset.hit)];
       clearSearch();
+      if (hit.teamRow) { setTab("team"); openTeamPerson(hit.teamRow); return; }
       if (hit.group) { setTab("trainees"); openTraineeGroup(hit.group); return; }
       setTab("reps");
       state.currentUni = hit.uni;
@@ -999,6 +1026,280 @@ $("saveStaffLinkCadreBtn").addEventListener("click", () =>
     $("toggleStaffLink" + kind).textContent = box.hidden ? "إظهار ربط الشيت" : "إخفاء ربط الشيت";
     if (!box.hidden) $("staffSheetUrl" + kind).focus();
   });
+});
+
+
+/* ---------- Eduneers Team: متقدمون من ردود الفورم ---------- */
+const TEAM_FIELDS = [
+  ["name", "الاسم", "text"], ["email", "الإيميل", "email"],
+  ["university", "الجامعة", "text"], ["gradYear", "سنة التخرج", "text"],
+  ["photo", "لينك الصورة الشخصية", "url"], ["group", "كان في جروب (حرف)", "text"],
+  ["top10", "من الـ10 الأوائل؟", "text"], ["rank", "الترتيب من 1 إلى 10", "text"],
+  ["military", "موقف التجنيد", "text"], ["phone", "الموبايل (واتساب)", "tel"],
+  ["volunteer", "انضم لأنشطة تطوعية؟", "text"],
+  ["why", "ليه عايز ينضم لتيم الشركة؟", "textarea"],
+  ["qualifications", "المؤهلات الشخصية", "textarea"],
+];
+async function loadTeam() {
+  showError("");
+  if (!state.teamLoaded) renderTeamGroups();
+  try {
+    const data = await api("dashTeam");
+    applyTeamData(data);
+  } catch (e) {
+    if (isAccountGone(e)) { forceOut(ACCOUNT_PROBLEM); return; }
+    if (e.code === "forbidden") {
+      $("deniedText").textContent = e.message;
+      show("deniedView");
+      return;
+    }
+    renderKpis("error");
+    renderTeamGroups(e.message);
+    if (isBackendStale(e)) {
+      showError(OLD_BACKEND_MSG + " (" + e.message + ")", loadTeam);
+      return;
+    }
+    showError(e.message, loadTeam);
+  }
+}
+$("refreshTeamBtn").addEventListener("click", loadTeam);
+function applyTeamData(data) {
+  if (Array.isArray(data.team)) {
+    state.team = data.team;
+    state.teamLoaded = true;
+  }
+  renderKpis();
+  renderTeamGroups();
+  if (state.currentTeamGroup && !$("teamGroupDetail").hidden) {
+    renderTeamGroup(state.currentTeamGroup);
+  }
+  if (state.currentTeamRow && !$("teamPersonDetail").hidden) {
+    const person = state.team.find((p) => p.row === state.currentTeamRow);
+    if (person) renderTeamPerson(person, false);
+  }
+}
+function teamGroups() {
+  const map = new Map();
+  state.team.forEach((p) => {
+    const g = (p.group || "?").toUpperCase();
+    if (!map.has(g)) map.set(g, []);
+    map.get(g).push(p);
+  });
+  return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+}
+function renderTeamGroups(errorText) {
+  const grid = $("teamGroupGrid");
+  $("teamCount").textContent = state.teamLoaded
+    ? `(${state.team.length} متقدم)` : "";
+  $("teamEmpty").hidden = !(state.teamLoaded && !state.team.length);
+  if (!state.teamLoaded) {
+    grid.innerHTML = `<p class="empty-note">${errorText
+      ? "بيانات Eduneers Team ما وصلتش من الخادم. شوف رسالة الخطأ فوق ودوس «إعادة المحاولة»."
+      : "جاري تحميل متقدمي Eduneers Team من الشيت…"}</p>`;
+    return;
+  }
+  grid.innerHTML = teamGroups().map(([g, people]) => `
+    <button class="block" type="button" data-team-group="${esc(g)}">
+      <h3>Group ${esc(g)}</h3>
+      <div class="sub">${people.length} متقدم<br>
+        من الأوائل: ${people.filter((p) => p.top10 === "نعم").length}</div>
+    </button>`).join("");
+  grid.querySelectorAll("[data-team-group]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      state.currentTeamGroup = btn.dataset.teamGroup;
+      renderTeamGroup(state.currentTeamGroup);
+      focusHeading("teamGroupTitle");
+    }));
+}
+function renderTeamGroup(group) {
+  const people = state.team.filter(
+    (p) => (p.group || "?").toUpperCase() === group);
+  $("teamHome").hidden = true;
+  $("teamPersonDetail").hidden = true;
+  $("teamGroupDetail").hidden = false;
+  $("teamGroupTitle").textContent = "Group " + group + " — Eduneers Team";
+  $("teamGroupMeta").textContent = people.length + " متقدم كانوا في الجروب ده";
+  $("teamPeopleGrid").innerHTML = people.length ? people.map((p) => `
+    <button class="block" type="button" data-team-row="${p.row}">
+      <h3>${esc(p.name)}</h3>
+      <div class="sub">${esc(p.university || "")}
+        ${p.gradYear ? "<br>تخرج " + esc(p.gradYear) : ""}
+        ${p.top10 === "نعم" ? '<br><span class="status-pill">من الأوائل' +
+          (p.rank ? " — ترتيب " + esc(p.rank) : "") + "</span>" : ""}
+      </div>
+    </button>`).join("")
+    : '<p class="empty-note">مفيش متقدمين في الجروب ده.</p>';
+  $("teamPeopleGrid").querySelectorAll("[data-team-row]").forEach((btn) =>
+    btn.addEventListener("click", () => openTeamPerson(Number(btn.dataset.teamRow))));
+}
+$("teamGroupBackBtn").addEventListener("click", () => {
+  state.currentTeamGroup = null;
+  $("teamGroupDetail").hidden = true;
+  $("teamPersonDetail").hidden = true;
+  $("teamHome").hidden = false;
+  renderTeamGroups();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+$("teamPersonBackBtn").addEventListener("click", () => {
+  state.currentTeamRow = null;
+  if (state.currentTeamGroup) {
+    renderTeamGroup(state.currentTeamGroup);
+    focusHeading("teamGroupTitle");
+  } else {
+    $("teamPersonDetail").hidden = true;
+    $("teamHome").hidden = false;
+    renderTeamGroups();
+  }
+});
+function openTeamPerson(row) {
+  const person = state.team.find((p) => p.row === row);
+  if (!person) return;
+  state.currentTeamGroup = (person.group || "?").toUpperCase();
+  state.currentTeamRow = row;
+  renderTeamPerson(person);
+}
+function teamFieldInput([key, label, type], value) {
+  const wide = type === "textarea" ? " full" : "";
+  const dir = ["email", "photo", "phone"].includes(key) ? ' dir="ltr"' : "";
+  const input = type === "textarea"
+    ? `<textarea id="teamF_${key}" rows="3">${esc(value || "")}</textarea>`
+    : `<input id="teamF_${key}" type="${type}"${dir} value="${esc(value || "")}">`;
+  return `<label class="field${wide}"><span>${esc(label)}</span>${input}</label>`;
+}
+function renderTeamPerson(person, moveFocus = true) {
+  $("teamHome").hidden = true;
+  $("teamGroupDetail").hidden = true;
+  $("teamPersonDetail").hidden = false;
+  $("teamContactCard").hidden = false;
+  $("teamCrumbs").innerHTML =
+    `Eduneers Team ← Group ${esc(state.currentTeamGroup || "?")} ← <b>${esc(person.name)}</b>`;
+  $("teamPersonTitle").textContent = person.name;
+  const phones = phoneNumbers(person.phone);
+  $("teamContact").innerHTML = `
+    ${phones.length ? "" : '<p class="hint">مفيش رقم موبايل مسجل.</p>'}
+    <dl class="kv">
+      <dt>كان في جروب</dt><dd>Group ${esc(person.group || "غير معروف")}</dd>
+      ${person.university ? `<dt>الجامعة</dt><dd>${esc(person.university)}</dd>` : ""}
+      ${person.gradYear ? `<dt>سنة التخرج</dt><dd>${esc(person.gradYear)}</dd>` : ""}
+      ${person.email ? `<dt>الإيميل</dt><dd><a href="mailto:${esc(person.email)}">${esc(person.email)}</a></dd>` : ""}
+      ${person.top10 ? `<dt>من الأوائل</dt><dd>${esc(person.top10)}${person.rank ? " — الترتيب: " + esc(person.rank) : ""}</dd>` : ""}
+      ${person.photo ? `<dt>الصورة</dt><dd><a href="${esc(person.photo)}">فتح الصورة الشخصية</a></dd>` : ""}
+    </dl>`;
+  $("teamActions").innerHTML = phones.map((phone) => `
+    <div class="phone-actions">
+      <div class="phone-line">${esc(phone)}</div>
+      <div class="contact-actions">
+        <a class="btn primary" href="https://wa.me/${waNumber(phone)}">واتساب</a>
+        <a class="btn" href="tel:${esc(phone.replace(/\s/g, ""))}">اتصال</a>
+        <button class="btn ghost" type="button" data-team-copy="${esc(phone)}">نسخ الرقم</button>
+        ${person.email ? `<a class="btn ghost" href="mailto:${esc(person.email)}">إيميل</a>` : ""}
+      </div>
+    </div>`).join("");
+  $("teamActions").querySelectorAll("[data-team-copy]").forEach((btn) =>
+    btn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(btn.dataset.teamCopy);
+        showOk("اتنسخ الرقم ✅");
+      } catch (e) {
+        showError("المتصفح منع النسخ. انسخه يدوي: " + btn.dataset.teamCopy);
+      }
+    }));
+  const more = [
+    ["موقف التجنيد", person.military], ["أنشطة تطوعية", person.volunteer],
+    ["ليه عايز ينضم", person.why], ["المؤهلات", person.qualifications],
+    ["وقت التقديم", person.timestamp],
+  ].filter(([, v]) => v);
+  $("toggleTeamMore").hidden = !more.length;
+  $("teamMore").hidden = true;
+  $("toggleTeamMore").textContent = "إظهار باقي البيانات";
+  $("toggleTeamMore").setAttribute("aria-expanded", "false");
+  $("teamMore").innerHTML = `<dl class="kv">${more.map(([k, v]) =>
+    `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`;
+  $("teamFormTitle").textContent = "تعديل المتقدم";
+  $("teamFormFields").innerHTML =
+    TEAM_FIELDS.map((f) => teamFieldInput(f, person[f[0]])).join("");
+  $("deleteTeamBtn").hidden = false;
+  $("deleteTeamBox").hidden = true;
+  $("deleteTeamConfirm").value = "";
+  $("deleteTeamLabel").textContent =
+    `للحذف اكتب اسم المتقدم بالظبط: «${person.name}»`;
+  $("deleteTeamConfirmBtn").disabled = true;
+  if (moveFocus) focusHeading("teamPersonTitle");
+}
+$("toggleTeamMore").addEventListener("click", () => {
+  const box = $("teamMore");
+  box.hidden = !box.hidden;
+  $("toggleTeamMore").setAttribute("aria-expanded", box.hidden ? "false" : "true");
+  $("toggleTeamMore").textContent = box.hidden
+    ? "إظهار باقي البيانات" : "إخفاء باقي البيانات";
+});
+$("addTeamBtn").addEventListener("click", () => {
+  state.currentTeamRow = null;
+  $("teamHome").hidden = true;
+  $("teamGroupDetail").hidden = true;
+  $("teamPersonDetail").hidden = false;
+  $("teamContactCard").hidden = true;
+  $("teamCrumbs").innerHTML = "Eduneers Team ← <b>متقدم جديد</b>";
+  $("teamFormTitle").textContent = "إضافة متقدم";
+  $("teamFormFields").innerHTML =
+    TEAM_FIELDS.map((f) => teamFieldInput(f, "")).join("");
+  $("deleteTeamBtn").hidden = true;
+  $("deleteTeamBox").hidden = true;
+  $("editTeamForm").hidden = false;
+  $("toggleEditTeam").textContent = "إخفاء التعديل";
+  $("toggleEditTeam").setAttribute("aria-expanded", "true");
+  const nameInput = $("teamF_name");
+  if (nameInput) nameInput.focus();
+});
+$("toggleEditTeam").addEventListener("click", () => {
+  const form = $("editTeamForm");
+  form.hidden = !form.hidden;
+  $("toggleEditTeam").setAttribute("aria-expanded", form.hidden ? "false" : "true");
+  if (!form.hidden) { const el = $("teamF_name"); if (el) el.focus(); }
+  $("toggleEditTeam").textContent = form.hidden ? "إظهار التعديل" : "إخفاء التعديل";
+});
+$("editTeamForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const payload = { row: state.currentTeamRow || 0 };
+  TEAM_FIELDS.forEach(([key]) => {
+    const el = $("teamF_" + key);
+    payload[key] = el ? el.value.trim() : "";
+  });
+  try {
+    const data = await api("dashTeamSave", payload);
+    const saved = (data.team || []).find((p) =>
+      payload.row ? p.row === payload.row : p.name === payload.name);
+    applyTeamData(data);
+    if (saved) openTeamPerson(saved.row);
+    showOk("اتحفظ المتقدم في الشيت واتأكدت القراءة ✅");
+  } catch (err) { showError(err.message); }
+});
+$("deleteTeamBtn").addEventListener("click", () => {
+  $("deleteTeamBox").hidden = false;
+  $("deleteTeamConfirm").focus();
+});
+$("deleteTeamConfirm").addEventListener("input", () => {
+  const person = state.team.find((p) => p.row === state.currentTeamRow);
+  $("deleteTeamConfirmBtn").disabled =
+    !person || $("deleteTeamConfirm").value.trim() !== person.name;
+});
+$("deleteTeamCancelBtn").addEventListener("click", () => {
+  $("deleteTeamBox").hidden = true;
+  $("deleteTeamConfirm").value = "";
+  $("deleteTeamConfirmBtn").disabled = true;
+  $("deleteTeamBtn").focus();
+});
+$("deleteTeamConfirmBtn").addEventListener("click", async () => {
+  try {
+    const data = await api("dashTeamDelete", {
+      row: state.currentTeamRow,
+      confirmName: $("deleteTeamConfirm").value.trim(),
+    });
+    state.currentTeamRow = null;
+    applyTeamData(data);
+    if (state.currentTeamGroup) renderTeamGroup(state.currentTeamGroup);
+    showOk("اتحذف المتقدم من الشيت ✅");
+  } catch (err) { showError(err.message); }
 });
 
 /* ---------- البداية ---------- */

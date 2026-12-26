@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>داش بورد Eduneers — المناديب والمتدربين والكوردينتور والكوادر</title>
+<title>داش بورد Eduneers — المناديب والمتدربين والكوردينتور والكوادر وEduneers Team</title>
 <meta name="description" content="داش بورد المالك الخاصة: مناديب الجامعات والمتدربين والكوردينتور والكوادر.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="manifest" href="manifest.json?v=5">
+<link rel="manifest" href="manifest.json?v=6">
 <meta name="theme-color" id="themeColorMeta" content="#0c1118">
 <meta name="color-scheme" content="dark light">
 <script>
@@ -29,17 +29,17 @@
 </script>
 <style>html{background:#0c1118}html[data-theme="light"]{background:#f4f6fb}body{background:#0c1118;color:#e9eff5}html[data-theme="light"] body{background:#f4f6fb;color:#1c2333}</style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E🧭%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=5">
+<link rel="stylesheet" href="styles.css?v=6">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="config.js?v=5"></script>
+<script src="config.js?v=6"></script>
 </head>
 <body>
 <header class="topbar">
   <div class="brand">
     <div class="logo" aria-hidden="true">🧭</div>
     <div>
-      <h1>داش بورد Eduneers <span class="version-badge">v5</span></h1>
-      <p>المناديب والمتدربين والكوردينتور والكوادر — للمالك بس</p>
+      <h1>داش بورد Eduneers <span class="version-badge">v6</span></h1>
+      <p>المناديب والمتدربين والكوردينتور والكوادر وEduneers Team — للمالك بس</p>
     </div>
   </div>
   <nav class="tabs tabs-container" role="tablist" id="mainTabs" aria-label="أقسام الداش بورد" hidden>
@@ -47,6 +47,7 @@
     <button id="tabTrainees" class="tab" type="button" role="tab" aria-selected="false" aria-controls="traineesPane">المتدربين</button>
     <button id="tabCoordinators" class="tab" type="button" role="tab" aria-selected="false" aria-controls="coordinatorsPane">الكوردينتور</button>
     <button id="tabCadres" class="tab" type="button" role="tab" aria-selected="false" aria-controls="cadresPane">الكوادر</button>
+    <button id="tabTeam" class="tab" type="button" role="tab" aria-selected="false" aria-controls="teamPane">Eduneers Team</button>
   </nav>
   <div class="top-actions">
     <span id="userBadge" class="user-badge" hidden></span>
@@ -73,16 +74,17 @@
   <div class="side-section">
     <div class="side-section-title">⚙️ الإدارة العليا</div>
     <a href="https://eng-minahanna.github.io/Eduneers-Owner/"><span aria-hidden="true">👑</span> داشبورد المالك — المستخدمين والجروبات</a>
-    <a href="https://eng-minahanna.github.io/Eduneers-Dashboard/" aria-current="page"><span aria-hidden="true">🧭</span> داش بورد المناديب والمتدربين والكوردينتور والكوادر</a>
+    <a href="https://eng-minahanna.github.io/Eduneers-Dashboard/" aria-current="page"><span aria-hidden="true">🧭</span> داش بورد المناديب والمتدربين والكوردينتور والكوادر وEduneers Team</a>
   </div>
   <div class="side-section">
     <div class="side-section-title">🔗 روابط سريعة</div>
     <a href="https://app.notion.com/p/441528d6032a815b86acc99deb74bd42"><span aria-hidden="true">🗂️</span> داش بورد Eduneers على Notion</a>
     <a href="https://docs.google.com/spreadsheets/d/1Q5k7xGtmHTZBySWFgPf_cESnUROKOMvC-IdDMcS4pr4/edit"><span aria-hidden="true">📋</span> شيت المناديب 2026-2027</a>
+    <a href="https://docs.google.com/spreadsheets/d/1wgkzeJAwLmBzcp3jI4FW_bE0jve06CMHdj7iprNaX5w/edit?gid=272191151#gid=272191151"><span aria-hidden="true">🧑‍🤝‍🧑</span> شيت Eduneers Team 2027</a>
     <button id="sideThemeBtn" type="button"><span aria-hidden="true">🌓</span> تبديل الوضع الفاتح / الغامق</button>
     <button id="sideInstallBtn" type="button" hidden><span aria-hidden="true">📲</span> تثبيت على الشاشة الرئيسية</button>
   </div>
-  <p class="side-foot">داش بورد Eduneers — v5</p>
+  <p class="side-foot">داش بورد Eduneers — v6</p>
 </aside>
 
 <div id="loadBar" class="load-bar" hidden role="status" aria-live="polite">
@@ -149,6 +151,9 @@
       <div class="kpi"><span class="kpi-label">أعداد الدفعات المسجلة</span>
         <b id="kpiSizes" class="kpi-value">—</b>
         <span id="kpiSizesSub" class="kpi-sub">جاري التحميل من الخادم…</span></div>
+      <div class="kpi"><span class="kpi-label">متقدمو Eduneers Team</span>
+        <b id="kpiTeam" class="kpi-value">—</b>
+        <span id="kpiTeamSub" class="kpi-sub">جاري التحميل من الخادم…</span></div>
       <div class="kpi"><span class="kpi-label">جروبات المتدربين المربوطة</span>
         <b id="kpiGroups" class="kpi-value">—</b>
         <span id="kpiStaff" class="kpi-sub">شيت الكوردينتور/الكوادر: —</span></div>
@@ -341,16 +346,78 @@
       </div>
       <div id="cadreGrid" class="blocks-grid"></div>
     </div>
+
+    <!-- Eduneers Team -->
+    <div id="teamPane" role="tabpanel" aria-labelledby="tabTeam" hidden>
+      <div id="teamHome">
+        <div class="card pane-head">
+          <h2>Eduneers Team <span id="teamCount" class="count"></span></h2>
+          <div>
+            <button id="refreshTeamBtn" class="btn small ghost" type="button">↻ تحديث</button>
+            <button id="addTeamBtn" class="btn small ghost" type="button">إضافة متقدم</button>
+          </div>
+          <p class="hint" style="width:100%">متقدمو Eduneers Team 2027 من ردود الفورم،
+             متقسمين حسب الجروب اللي كانوا فيه. دوس على الجروب ثم على المتقدم
+             عشان كارت التواصل والتعديل.</p>
+        </div>
+        <div id="teamGroupGrid" class="blocks-grid group-grid"></div>
+        <p id="teamEmpty" class="hint center" hidden>لسه مفيش متقدمين في الشيت. ضيف أول متقدم من فوق.</p>
+      </div>
+
+      <div id="teamGroupDetail" hidden>
+        <button id="teamGroupBackBtn" class="btn ghost back-btn" type="button">↩️ كل الجروبات</button>
+        <div class="card pane-head">
+          <h2 id="teamGroupTitle" tabindex="-1"></h2>
+          <span id="teamGroupMeta" class="hint"></span>
+        </div>
+        <div id="teamPeopleGrid" class="blocks-grid"></div>
+      </div>
+
+      <div id="teamPersonDetail" hidden>
+        <button id="teamPersonBackBtn" class="btn ghost back-btn" type="button">↩️ رجوع للجروب</button>
+        <div class="crumbs" id="teamCrumbs"></div>
+        <div class="card contact-card" id="teamContactCard">
+          <h2 id="teamPersonTitle" tabindex="-1"></h2>
+          <div id="teamContact"></div>
+          <div class="contact-actions" id="teamActions"></div>
+          <button id="toggleTeamMore" class="btn small ghost" type="button" aria-expanded="false" aria-controls="teamMore" hidden>إظهار باقي البيانات</button>
+          <div id="teamMore" hidden></div>
+        </div>
+        <div class="card contact-card">
+          <div class="pane-head">
+            <h2 id="teamFormTitle">تعديل المتقدم</h2>
+            <button id="toggleEditTeam" class="btn small ghost" type="button" aria-expanded="false" aria-controls="editTeamForm">إظهار التعديل</button>
+          </div>
+          <form id="editTeamForm" hidden>
+            <div class="form-grid" id="teamFormFields"></div>
+            <div class="contact-actions">
+              <button class="btn primary" type="submit">حفظ في الشيت</button>
+              <button id="deleteTeamBtn" class="btn danger" type="button">حذف المتقدم</button>
+            </div>
+            <div id="deleteTeamBox" class="danger-zone" hidden>
+              <label class="field"><span id="deleteTeamLabel"></span>
+                <input id="deleteTeamConfirm" type="text" placeholder="اكتب الاسم بالظبط"></label>
+              <div class="contact-actions">
+                <button id="deleteTeamConfirmBtn" class="btn danger" type="button" disabled>تأكيد الحذف نهائياً</button>
+                <button id="deleteTeamCancelBtn" class="btn ghost" type="button">إلغاء الحذف</button>
+              </div>
+              <p class="hint">الحذف يمسح صف المتقدم كله من الشيت نهائياً.</p>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
   </section>
 
   <p id="loading" class="loading" hidden>جاري التحميل…</p>
   <footer class="app-foot">
-    داش بورد Eduneers v5 — للمالك بس ·
+    داش بورد Eduneers v6 — للمالك بس ·
     <a href="https://app.notion.com/p/441528d6032a815b86acc99deb74bd42">نسخة Notion</a> ·
-    <a href="https://docs.google.com/spreadsheets/d/1Q5k7xGtmHTZBySWFgPf_cESnUROKOMvC-IdDMcS4pr4/edit">شيت المناديب</a>
+    <a href="https://docs.google.com/spreadsheets/d/1Q5k7xGtmHTZBySWFgPf_cESnUROKOMvC-IdDMcS4pr4/edit">شيت المناديب</a> ·
+    <a href="https://docs.google.com/spreadsheets/d/1wgkzeJAwLmBzcp3jI4FW_bE0jve06CMHdj7iprNaX5w/edit?gid=272191151#gid=272191151">شيت Eduneers Team</a>
   </footer>
 </main>
 
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

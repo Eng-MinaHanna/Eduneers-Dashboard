@@ -272,7 +272,7 @@ textarea { resize: vertical; }
 .search-hit:hover { border-color: var(--amber); }
 .search-hit b { font-size: 16px; }
 .search-hit span { color: var(--muted); font-weight: 700; font-size: 14px; }
-.kpi-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0; }
+.kpi-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 12px 0; }
 .kpi {
   background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
   padding: 10px 14px; display: flex; flex-direction: column; gap: 1px; min-width: 0;
@@ -417,7 +417,7 @@ textarea { resize: vertical; }
     margin: 0; padding: 8px; border-radius: 22px;
     box-shadow: 0 14px 36px rgba(0, 0, 0, .30);
   }
-  .tab { flex: 1; min-width: 0; padding: 12px 4px; font-size: 13px; border-radius: 16px; }
+  .tab { flex: 1; min-width: 0; padding: 12px 2px; font-size: 12px; border-radius: 16px; }
   .card { padding: 18px 16px; border-radius: 22px; margin-bottom: 14px; }
   #loginView, #setupView, #deniedView { margin-top: 4vh; padding: 32px 18px; }
   .btn.small { min-height: 44px; }
@@ -438,6 +438,7 @@ textarea { resize: vertical; }
   input, select, textarea { font-size: 16px; }
   .sidebar { width: min(94vw, 360px); }
 }
+@media (max-width: 1100px) { .kpi-strip { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 380px) {
   .group-grid { grid-template-columns: repeat(2, 1fr); }
   .brand h1 { font-size: 16px; }
