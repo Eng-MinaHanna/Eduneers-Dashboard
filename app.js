@@ -75,7 +75,36 @@ async function api(action, payload = {}) {
 
 const CFG = window.EDUNEERS_DASHBOARD_CONFIG || {};
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+/* رابط config.js هو المرجع دائماً. المفتاح القديم كان بيخلي رابطاً
+   محفوظاً في المتصفح يغلب على config.js بصمت، فأي قيمة فيه بتتمسح
+   عند الإقلاع. التعديل اليدوي الصريح بس هو اللي يتحفظ في مفتاح
+   التجاوز، ومرتبط برابط config وقت تأكيده: لو config اتغيّر بعدها،
+   التجاوز بيتلغي تلقائياً ويرجع المرجع هو config.js. */
 const BACKEND_KEY = "eduneers_backend_url";
+const BACKEND_OVERRIDE_KEY = "eduneers_backend_url_override";
+const BACKEND_URL_RE = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/;
+const configBackendUrl = () => String(CFG.backendUrl || "").trim();
+function readBackendOverride() {
+  try {
+    const raw = localStorage.getItem(BACKEND_OVERRIDE_KEY);
+    if (!raw) return null;
+    const o = JSON.parse(raw);
+    if (!o || o.manual !== true || o.base !== configBackendUrl() ||
+        !BACKEND_URL_RE.test(String(o.url || "").trim()) ||
+        String(o.url).trim() === configBackendUrl()) return null;
+    return String(o.url).trim();
+  } catch (e) { return null; }
+}
+(function migrateBackendUrl() {
+  try {
+    /* أي رابط قديم محفوظ، مختلف أو حتى مطابق، ما عادش له لازمة:
+       config.js هو المرجع، فبيتمسح من غير ما المستخدم يعدّل حاجة. */
+    localStorage.removeItem(BACKEND_KEY);
+    if (localStorage.getItem(BACKEND_OVERRIDE_KEY) && !readBackendOverride()) {
+      localStorage.removeItem(BACKEND_OVERRIDE_KEY);
+    }
+  } catch (e) {}
+})();
 const SESSION_KEY = "eduneers_shared_session";
 const IDTOKEN_KEY = "eduneers_id_token_fallback";
 const CACHE_KEY = "eduneers_dashboard_me_cache";
@@ -185,14 +214,25 @@ function clearCache() { localStorage.removeItem(CACHE_KEY); }
 
 /* ---------- رابط الـBackend ---------- */
 function backendUrl() {
-  return (localStorage.getItem(BACKEND_KEY) || CFG.backendUrl || "").trim();
+  return readBackendOverride() || configBackendUrl();
+}
+function backendSourceText() {
+  const override = readBackendOverride();
+  return override
+    ? "الرابط الحالي الفعلي ده تعديل يدوي أكدته بنفسك، وبيغلب على config.js لحد ما رابط config.js يتغيّر. رابط config.js المرجعي: " + configBackendUrl()
+    : "الرابط الحالي الفعلي جاي من config.js وهو المرجع. أي رابط قديم كان محفوظاً في المتصفح اتمسح تلقائياً.";
+}
+function refreshBackendSetup() {
+  $("backendUrlInput").value = backendUrl();
+  $("backendSourceStatus").textContent = backendSourceText();
+  $("resetBackendBtn").hidden = !readBackendOverride();
 }
 function show(view) {
   ["setupView", "loginView", "deniedView", "appView"].forEach((v) => { $(v).hidden = v !== view; });
   $("mainTabs").hidden = view !== "appView";
 }
 function openSetup() {
-  $("backendUrlInput").value = backendUrl();
+  refreshBackendSetup();
   $("setupError").hidden = true;
   show("setupView");
 }
@@ -200,14 +240,38 @@ $("settingsBtn").addEventListener("click", openSetup);
 $("setupBackBtn").addEventListener("click", () => {
   show(state.me && state.me.role === "Owner" ? "appView" : "loginView");
 });
+$("resetBackendBtn").addEventListener("click", () => {
+  try {
+    localStorage.removeItem(BACKEND_OVERRIDE_KEY);
+    localStorage.removeItem(BACKEND_KEY);
+  } catch (e) {}
+  refreshBackendSetup();
+  $("setupError").hidden = true;
+});
 $("saveBackendBtn").addEventListener("click", () => {
   const url = $("backendUrlInput").value.trim();
-  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) {
+  if (!BACKEND_URL_RE.test(url)) {
     $("setupError").textContent = "الرابط مش شكله رابط Web App. لازم ينتهي بـ /exec ويبدأ بـ https://script.google.com/macros/s/";
     $("setupError").hidden = false;
     return;
   }
-  localStorage.setItem(BACKEND_KEY, url);
+  try { localStorage.removeItem(BACKEND_KEY); } catch (e) {}
+  if (url === configBackendUrl()) {
+    try { localStorage.removeItem(BACKEND_OVERRIDE_KEY); } catch (e) {}
+  } else {
+    const ok = window.confirm(
+      "الرابط ده مختلف عن رابط config.js المرجعي.\n\n" +
+      "لو أكدت، هيبقى تعديلاً يدوياً صريحاً بيغلب على config.js، " +
+      "وهيتلغي تلقائياً أول ما رابط config.js يتغيّر.\n\n" +
+      "متأكد إنك عايز تستخدم الرابط اليدوي ده؟");
+    if (!ok) { refreshBackendSetup(); return; }
+    try {
+      localStorage.setItem(BACKEND_OVERRIDE_KEY, JSON.stringify({
+        url, base: configBackendUrl(), manual: true, savedAt: new Date().toISOString(),
+      }));
+    } catch (e) {}
+  }
+  refreshBackendSetup();
   if ((state.sessionToken || state.idToken) && state.me) { show("appView"); loadReps(); }
   else restoreOrLogin();
 });
@@ -215,7 +279,7 @@ $("saveBackendBtn").addEventListener("click", () => {
 /* ---------- الاتصال بالـBackend ---------- */
 async function apiRaw(action, payload = {}) {
   const url = backendUrl();
-  if (!url) throw new Error("رابط الخادم مش مضبوط. افتح ⚙️ والصقه.");
+  if (!url) throw new Error("رابط الخادم مش موجود في config.js. افتح ⚙️ وراجع إعدادات الربط.");
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 25000);
   let res;
