@@ -269,7 +269,8 @@ function saveSummary() {
         priority: u.priority || "", type: u.type || "",
         responsible: u.responsible || "",
         cohorts: (u.cohorts || []).map((c) => ({ year: c.year, size: c.size || "",
-          exists: c.exists !== false })),
+          exists: c.exists !== false, known: !!c.name, role: c.role || "",
+          statusKey: c.statusKey || "", hasPhone: !!c.phone })),
       }));
       summary.repsSource = state.repsSource;
       summary.links = state.links;
@@ -840,6 +841,132 @@ function syncUniFormMode() {
   if ($("editUniDepartmentField")) $("editUniDepartmentField").hidden = !orig;
 }
 
+
+/* ---------- فلاتر المناديب ---------- */
+/* تصنيف نوع الجامعة من الاسم، لأن الشيت المرجعي مفيهوش عمود نوع.
+   لو البيانات فيها نوع صريح من Backend قديم بيُستخدم الأول.
+   القوائم دي هي مكان التعديل الوحيد لو ظهرت جامعة جديدة. */
+const UNI_TYPE_LABELS = { gov: "حكومية", private: "خاصة", ahlia: "أهلية", institute: "معهد" };
+const AHLIA_NAMES = ["الأهلية", "الملك سلمان", "الجلالة", "العلمين الدولية",
+  "المنصورة الجديدة", "شرق بورسعيد", "الإسماعيلية الجديدة"];
+const PRIVATE_NAMES = ["6 أكتوبر", "٦ أكتوبر", "أكتوبر للعلوم الحديثة",
+  "مصر للعلوم والتكنولوجيا", "الألمانية", "البريطانية", "الأمريكية",
+  "المستقبل", "بدر", "حورس", "الدلتا للعلوم", "فاروس", "النهضة", "سيناء",
+  "النيل", "زويل", "هليوبوليس", "الجيزة الجديدة", "الأهرام الكندية",
+  "مصر الدولية", "الحديثة للتكنولوجيا", "العربية المفتوحة", "الفرنسية",
+  "الروسية", "الصينية", "الكندية", "السلام", "اللوتس", "الريادة",
+  "هيرتفوردشاير", "كوفنتري", "المعرفة", "الحياة", "سفنكس", "ميريت",
+  "دراية", "الصالحية الجديدة", "المصرية للتعلم الإلكتروني", "وادي النيل",
+  "الجامعة البريطانية", "الجامعة الألمانية", "جامعة مصر", "نيو جيزة",
+  "New Giza", "MUST", "GUC", "BUE", "AUC", "FUE", "MSA", "MIU", "MTI"];
+function uniTypeKey(u) {
+  const explicit = String(u.uniType || (!isOriginalSource() ? u.type : "") || "").trim();
+  if (explicit) {
+    if (/معهد|معاهد/.test(explicit)) return "institute";
+    if (/أهلي/.test(explicit)) return "ahlia";
+    if (/خاص/.test(explicit)) return "private";
+    if (/حكوم/.test(explicit)) return "gov";
+  }
+  const name = String(u.name || "");
+  if (/معهد|أكاديمية|اكاديمية|أكاديمي|العمالية/.test(name)) return "institute";
+  if (AHLIA_NAMES.some((n) => name.includes(n))) return "ahlia";
+  if (PRIVATE_NAMES.some((n) => name.includes(n))) return "private";
+  return "gov";
+}
+function existingCohorts(u) {
+  return (u.cohorts || []).filter((c) => c.exists !== false);
+}
+function cohortKnown(c) { return !!(c.name || c.known); }
+function cohortHasPhone(c) { return !!(c.phone || c.hasPhone); }
+function uniCompletionKey(u) {
+  const total = uniTotal(u), n = Number(u.knownReps) || 0;
+  if (total > 0 && n >= total) return "complete";
+  return n >= 1 ? "partial" : "none";
+}
+function uniRecordedSizes(u) {
+  return existingCohorts(u).reduce((sum, c) => sum + cohortSizeNumber(c.size), 0);
+}
+const repsFilters = { type: "", year: "", completion: "", role: "", status: "",
+  phone: "", size: "", department: "", priority: "", sort: "" };
+function uniMatchesSearch(u, q) {
+  if (!q) return true;
+  const hay = normalizeSearchText([u.name, u.department, UNI_TYPE_LABELS[uniTypeKey(u)],
+    ...UNI_EXTRA_LABELS.map(([key]) => (u.extra || {})[key] || ""),
+    ...(u.cohorts || []).flatMap((c) => [c.name, c.phone, c.year, c.role, c.size, c.status, c.notes])
+  ].join(" "));
+  return hay.includes(q);
+}
+function uniMatchesFilters(u) {
+  const f = repsFilters, cohorts = existingCohorts(u);
+  if (f.type && uniTypeKey(u) !== f.type) return false;
+  if (f.completion && uniCompletionKey(u) !== f.completion) return false;
+  if (f.department && (u.department || "") !== f.department) return false;
+  if (f.priority && (u.priority || "") !== f.priority) return false;
+  if (f.year) {
+    const [mode, year] = f.year.split(":");
+    if (mode === "known" &&
+        !cohorts.some((c) => c.year === year && cohortKnown(c))) return false;
+    if (mode === "missing" && year &&
+        !cohorts.some((c) => c.year === year && !cohortKnown(c))) return false;
+    if (mode === "missing" && !year &&
+        !cohorts.some((c) => !cohortKnown(c))) return false;
+  }
+  if (f.role && !cohorts.some((c) => (c.role || "").includes(f.role))) return false;
+  if (f.status && !cohorts.some((c) => (c.statusKey || "") === f.status)) return false;
+  if (f.phone === "has" && !cohorts.some(cohortHasPhone)) return false;
+  if (f.phone === "none" && cohorts.some(cohortHasPhone)) return false;
+  if (f.size === "known" && !cohorts.some((c) => cohortSizeNumber(c.size) > 0)) return false;
+  if (f.size === "unknown" && !cohorts.some((c) => !(cohortSizeNumber(c.size) > 0))) return false;
+  const q = normalizeSearchText(($("globalSearch") || {}).value || "");
+  return uniMatchesSearch(u, q);
+}
+function sortedUniversities(list) {
+  const arr = list.slice(), ratio = (u) =>
+    uniTotal(u) ? (Number(u.knownReps) || 0) / uniTotal(u) : 0;
+  if (repsFilters.sort === "name")
+    arr.sort((a, b) => String(a.name).localeCompare(String(b.name), "ar"));
+  else if (repsFilters.sort === "completeDesc") arr.sort((a, b) => ratio(b) - ratio(a));
+  else if (repsFilters.sort === "completeAsc") arr.sort((a, b) => ratio(a) - ratio(b));
+  else if (repsFilters.sort === "sizesDesc")
+    arr.sort((a, b) => uniRecordedSizes(b) - uniRecordedSizes(a));
+  return arr;
+}
+function syncFilterOptions() {
+  const deps = [...new Set(state.universities.map((u) => u.department).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, "ar"));
+  const depField = $("filterDepartmentField"), depSel = $("filterDepartment");
+  if (depField && depSel) {
+    depField.hidden = !deps.length;
+    const cur = repsFilters.department;
+    depSel.innerHTML = '<option value="">الكل</option>' +
+      deps.map((d) => `<option value="${esc(d)}">${esc(d)}</option>`).join("");
+    depSel.value = deps.includes(cur) ? cur : "";
+    repsFilters.department = depSel.value;
+  }
+  const priField = $("filterPriorityField");
+  if (priField) priField.hidden =
+    !state.universities.some((u) => u.priority);
+}
+[["filterUniType", "type"], ["filterYear", "year"],
+ ["filterCompletion", "completion"], ["filterRole", "role"],
+ ["filterStatus", "status"], ["filterPhone", "phone"], ["filterSize", "size"],
+ ["filterDepartment", "department"], ["filterPriority", "priority"],
+ ["filterSort", "sort"]].forEach(([id, key]) => {
+  const el = $(id);
+  if (el) el.addEventListener("change", () => {
+    repsFilters[key] = el.value;
+    renderUniversities();
+  });
+});
+const clearFiltersBtn = $("clearRepsFiltersBtn");
+if (clearFiltersBtn) clearFiltersBtn.addEventListener("click", () => {
+  Object.keys(repsFilters).forEach((k) => { repsFilters[k] = ""; });
+  ["filterUniType", "filterYear", "filterCompletion", "filterRole", "filterStatus",
+   "filterPhone", "filterSize", "filterDepartment", "filterPriority", "filterSort"]
+    .forEach((id) => { if ($(id)) $(id).value = ""; });
+  renderUniversities();
+});
+
 function renderUniversities() {
   const grid = $("uniGrid");
   $("repsCount").textContent = state.universities.length
@@ -856,6 +983,11 @@ function renderUniversities() {
     return;
   }
   syncUniFormMode();
+  syncFilterOptions();
+  const visibleUnis = sortedUniversities(state.universities.filter(uniMatchesFilters));
+  const countEl = $("repsFilterCount");
+  if (countEl) countEl.textContent =
+    `عرض ${visibleUnis.length} من ${state.universities.length} جامعة`;
   const uniStatus = (u) => {
     const total = uniTotal(u);
     const n = Math.max(0, Math.min(total, Number(u.knownReps) || 0));
@@ -880,13 +1012,18 @@ function renderUniversities() {
     `<span class="uni-legend-item uni-complete"><i></i>مكتملة (${counts.complete})</span>` +
     `<span class="uni-legend-item uni-partial-2"><i></i>شغالين فيها (${counts.partial})</span>` +
     `<span class="uni-legend-item uni-none"><i></i>لسه مفيش حد (${counts.none})</span>`;
-  grid.innerHTML = state.universities.map((u) => {
+  if (!visibleUnis.length) {
+    grid.innerHTML = '<p class="empty-note">مفيش جامعات مطابقة للفلاتر والبحث الحاليين. ' +
+      'جرّب تخفف فلتر أو دوس «مسح الفلاتر».</p>';
+    return;
+  }
+  grid.innerHTML = visibleUnis.map((u) => {
     const st = uniStatus(u);
     const total = uniTotal(u), known = Number(u.knownReps) || 0;
     return `
     <button class="block uni-block ${st.cls}" type="button" data-uni="${esc(u.id || u.name)}"
       aria-label="${esc(u.name)} — ${st.label} — المناديب المعروفين ${known} من ${total}">
-      <h3>${esc(u.name)} <span class="uni-status-badge">${st.label}</span></h3>
+      <h3>${esc(u.name)} <span class="uni-status-badge">${st.label}</span><span class="uni-type-badge">${UNI_TYPE_LABELS[uniTypeKey(u)]}</span></h3>
       <div class="sub">
         المناديب المعروفين: ${known} من ${total}<br>
         أعداد الدفعات المعروفة: ${u.knownSizes} من ${total}
@@ -1259,6 +1396,7 @@ function normalizeSearchText(value) {
 /* ---------- البحث العام ---------- */
 function clearSearch() {
   $("globalSearch").value = "";
+  renderUniversities();
   $("clearSearchBtn").hidden = true;
   $("searchResults").hidden = true;
   $("searchResults").innerHTML = "";
@@ -1271,6 +1409,7 @@ $("globalSearch").addEventListener("keydown", (e) => {
   if (e.key === "Escape") clearSearch();
 });
 $("globalSearch").addEventListener("input", () => {
+  renderUniversities();
   const raw = $("globalSearch").value;
   const q = normalizeSearchText(raw);
   const box = $("searchResults");

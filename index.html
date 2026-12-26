@@ -7,7 +7,7 @@
 <meta name="description" content="داش بورد المالك الخاصة: مناديب الجامعات والمتدربين والكوردينتور والكوادر.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="manifest" href="manifest.json?v=14">
+<link rel="manifest" href="manifest.json?v=15">
 <meta name="theme-color" id="themeColorMeta" content="#0c1118">
 <meta name="color-scheme" content="dark light">
 <script>
@@ -29,16 +29,16 @@
 </script>
 <style>html{background:#0c1118}html[data-theme="light"]{background:#f4f6fb}body{background:#0c1118;color:#e9eff5}html[data-theme="light"] body{background:#f4f6fb;color:#1c2333}</style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E🧭%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=14">
+<link rel="stylesheet" href="styles.css?v=15">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="config.js?v=14"></script>
+<script src="config.js?v=15"></script>
 </head>
 <body>
 <header class="topbar">
   <div class="brand">
     <div class="logo" aria-hidden="true">🧭</div>
     <div>
-      <h1>داش بورد Eduneers <span class="version-badge">v14</span></h1>
+      <h1>داش بورد Eduneers <span class="version-badge">v15</span></h1>
       <p>المناديب والمتدربين والكوردينتور والكوادر وEduneers Team — للمالك بس</p>
     </div>
   </div>
@@ -84,7 +84,7 @@
     <button id="sideThemeBtn" type="button"><span aria-hidden="true">🌓</span> تبديل الوضع الفاتح / الغامق</button>
     <button id="sideInstallBtn" type="button" hidden><span aria-hidden="true">📲</span> تثبيت على الشاشة الرئيسية</button>
   </div>
-  <p class="side-foot">داش بورد Eduneers — v14</p>
+  <p class="side-foot">داش بورد Eduneers — v15</p>
 </aside>
 
 <div id="loadBar" class="load-bar" hidden role="status" aria-live="polite">
@@ -199,6 +199,82 @@
               <input id="newUniDepartment" type="text" placeholder="كهرباء"></label>
             <button class="btn primary" type="submit">إضافة الجامعة</button>
           </form>
+        </div>
+
+        <div class="card reps-filters" id="repsFilters" aria-label="فلاتر المناديب">
+          <div class="filters-head">
+            <h3>🔎 فلاتر المناديب</h3>
+            <span id="repsFilterCount" class="filter-count" aria-live="polite"></span>
+            <button id="clearRepsFiltersBtn" class="btn small ghost" type="button">مسح الفلاتر</button>
+          </div>
+          <div class="filters-grid">
+            <label class="field"><span>نوع الجامعة</span>
+              <select id="filterUniType" class="calm-select">
+                <option value="">الكل</option><option value="gov">حكومية</option>
+                <option value="private">خاصة</option><option value="ahlia">أهلية</option>
+                <option value="institute">معهد</option>
+              </select></label>
+            <label class="field"><span>الفرقة</span>
+              <select id="filterYear" class="calm-select">
+                <option value="">الكل</option>
+                <option value="known:أولى">أولى — فيها مندوب معروف</option>
+                <option value="known:تانية">تانية — فيها مندوب معروف</option>
+                <option value="known:تالتة">تالتة — فيها مندوب معروف</option>
+                <option value="known:رابعة">رابعة — فيها مندوب معروف</option>
+                <option value="missing">فيها فرقة من غير مندوب</option>
+                <option value="missing:أولى">أولى من غير مندوب</option>
+                <option value="missing:تانية">تانية من غير مندوب</option>
+                <option value="missing:تالتة">تالتة من غير مندوب</option>
+                <option value="missing:رابعة">رابعة من غير مندوب</option>
+              </select></label>
+            <label class="field"><span>حالة الاكتمال</span>
+              <select id="filterCompletion" class="calm-select">
+                <option value="">الكل</option><option value="complete">مكتملة 🟢</option>
+                <option value="partial">شغالين فيها 🟠🟡</option>
+                <option value="none">لسه مفيش حد 🔴</option>
+              </select></label>
+            <label class="field"><span>الدور</span>
+              <select id="filterRole" class="calm-select">
+                <option value="">الكل</option><option value="مندوب">مندوب</option>
+                <option value="كادر">كادر</option>
+              </select></label>
+            <label class="field"><span>حالة لون الدفعة</span>
+              <select id="filterStatus" class="calm-select">
+                <option value="">الكل</option>
+                <option value="confirmed">مؤكدة 🟢</option>
+                <option value="needs_confirm">محتاجة تأكيد 🟡</option>
+                <option value="incomplete">ناقصة 🌸</option>
+                <option value="unreachable">مش عارفين نوصلهم 🔴</option>
+                <option value="not_started">لسه ما اشتغلناش عليها ⚪</option>
+              </select></label>
+            <label class="field"><span>التواصل</span>
+              <select id="filterPhone" class="calm-select">
+                <option value="">الكل</option><option value="has">عنده رقم تليفون</option>
+                <option value="none">من غير رقم</option>
+              </select></label>
+            <label class="field"><span>عدد الدفعة</span>
+              <select id="filterSize" class="calm-select">
+                <option value="">الكل</option><option value="known">العدد معروف</option>
+                <option value="unknown">العدد مش معروف</option>
+              </select></label>
+            <label class="field" id="filterDepartmentField" hidden><span>القسم</span>
+              <select id="filterDepartment" class="calm-select">
+                <option value="">الكل</option>
+              </select></label>
+            <label class="field" id="filterPriorityField" hidden><span>الأولوية</span>
+              <select id="filterPriority" class="calm-select">
+                <option value="">الكل</option><option value="A">A</option>
+                <option value="B">B</option><option value="C">C</option>
+                <option value="D">D</option>
+              </select></label>
+            <label class="field"><span>الترتيب</span>
+              <select id="filterSort" class="calm-select">
+                <option value="">الافتراضي</option><option value="name">الاسم أ-ي</option>
+                <option value="completeDesc">الأكثر اكتمالاً</option>
+                <option value="completeAsc">الأقل اكتمالاً</option>
+                <option value="sizesDesc">أكبر عدد دفعات مسجل</option>
+              </select></label>
+          </div>
         </div>
         <div id="uniLegend" class="uni-legend" hidden></div>
         <div id="uniGrid" class="blocks-grid"></div>
@@ -428,13 +504,13 @@
 
   <p id="loading" class="loading" hidden>جاري التحميل…</p>
   <footer class="app-foot">
-    داش بورد Eduneers v14 — للمالك بس ·
+    داش بورد Eduneers v15 — للمالك بس ·
     <a href="https://app.notion.com/p/441528d6032a815b86acc99deb74bd42">نسخة Notion</a> ·
     <a href="https://docs.google.com/spreadsheets/d/1sW-ERVy9VGhtVcngl9RvqfCyMD8Yue_Q4tp2F_aSgR0/edit">شيت المناديب</a> ·
     <a href="https://docs.google.com/spreadsheets/d/1wgkzeJAwLmBzcp3jI4FW_bE0jve06CMHdj7iprNaX5w/edit?gid=272191151#gid=272191151">شيت Eduneers Team</a>
   </footer>
 </main>
 
-<script src="app.js?v=14"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>
