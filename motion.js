@@ -53,7 +53,7 @@ ready(function(){
    document.addEventListener("pointermove",function(ev){
      var b=ev.target.closest&&ev.target.closest(".btn,.big-btn,.google-btn"); if(!b)return;
      var r=b.getBoundingClientRect(),x=(ev.clientX-r.left-r.width/2)/r.width,y=(ev.clientY-r.top-r.height/2)/r.height;
-     G.to(b,{x:x*4,y:y*3,duration:.3,ease:"power2.out"});
+     G.to(b,{x:x*4,y:y*3-2,duration:.3,ease:"power2.out"});
    });
    document.addEventListener("pointerout",function(ev){
      var b=ev.target.closest&&ev.target.closest(".btn,.big-btn,.google-btn");
