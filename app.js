@@ -10,7 +10,22 @@ try {
 /* eduneers_session_migrate */
 
 /* شريط تحميل حقيقي بالحالة لحد ما يظهر تم */
-let loadTimer = null, loadPct = 0, loadSeq = 0;
+let loadRaf = null, loadPct = 0, loadSeq = 0, loadLastTs = 0;
+/* 120Hz: الشريط بيتحرك بـrequestAnimationFrame (بيتبع معدل تحديث
+   الشاشة 60/90/120 من غير أي سقف) وبـtransform scaleX بس، مش
+   setInterval ولا width اللي بيعمل layout كل فريم. */
+function loadPaint() {
+  document.getElementById('loadBarFill').style.transform =
+    'scaleX(' + (loadPct / 100) + ')';
+}
+function loadTick(ts) {
+  const dt = loadLastTs ? Math.min(100, ts - loadLastTs) : 16;
+  loadLastTs = ts;
+  loadPct = Math.min(90, loadPct + (92 - loadPct) * (1 - Math.pow(0.92, dt / 220)));
+  loadPaint();
+  if (loadPct < 90) loadRaf = requestAnimationFrame(loadTick);
+  else loadRaf = null;
+}
 function loadStart(text) {
   const bar = document.getElementById('loadBar');
   if (!bar) return;
@@ -18,20 +33,18 @@ function loadStart(text) {
   bar.classList.remove('done', 'fail');
   document.getElementById('loadBarText').textContent = '⏳ ' + text;
   loadPct = 8;
-  document.getElementById('loadBarFill').style.width = loadPct + '%';
-  clearInterval(loadTimer);
-  loadTimer = setInterval(() => {
-    loadPct = Math.min(90, loadPct + Math.max(1, (92 - loadPct) * 0.08));
-    document.getElementById('loadBarFill').style.width = loadPct + '%';
-  }, 220);
+  loadPaint();
+  if (loadRaf) cancelAnimationFrame(loadRaf);
+  loadLastTs = 0;
+  loadRaf = requestAnimationFrame(loadTick);
 }
 function loadDone(text, seq) {
   if (seq && seq !== loadSeq) return;
   const bar = document.getElementById('loadBar');
   if (!bar) return;
-  clearInterval(loadTimer);
+  if (loadRaf) cancelAnimationFrame(loadRaf); loadRaf = null;
   bar.classList.add('done');
-  document.getElementById('loadBarFill').style.width = '100%';
+  loadPct = 100; loadPaint();
   document.getElementById('loadBarText').textContent = '✅ تم — ' + text;
   setTimeout(() => { bar.hidden = true; }, 1800);
 }
@@ -39,9 +52,9 @@ function loadFail(text, seq) {
   if (seq && seq !== loadSeq) return;
   const bar = document.getElementById('loadBar');
   if (!bar) return;
-  clearInterval(loadTimer);
+  if (loadRaf) cancelAnimationFrame(loadRaf); loadRaf = null;
   bar.classList.add('fail');
-  document.getElementById('loadBarFill').style.width = '100%';
+  loadPct = 100; loadPaint();
   document.getElementById('loadBarText').textContent = '❗ ' + text;
   setTimeout(() => { bar.hidden = true; }, 3500);
 }
@@ -193,6 +206,127 @@ const state = {
   tab: "reps",
 };
 
+/* ---------- زرار رجوع أندرويد (history) ----------
+   كل ضغطة تنقّل بتتسجل: تاب، جامعة، دفعة/مندوب، جروب متدربين،
+   جروب تيم، شخص، إضافة متقدم، إعدادات، قائمة جانبية. الرجوع
+   بيقفل أحدث طبقة الأول وبعدين يرجع للتاب اللي قبله، ومبيخرجش
+   من السايت غير من أول حالة (depth 0). البحث والفلاتر inline
+   مش تنقّل فمش بتتسجل. الاستعادة (popstate) عمرها ما بتعمل
+   push، فمفيش لوب ولا فخ يمنع الخروج للأبد. */
+let navCur = null, navRestoring = false, navInitDone = false, pendingNav = null;
+const navKey = (n) => JSON.stringify(n);
+function navPush(n) {
+  if (navRestoring) return;
+  const { depth: _drop, ...rest } = n;
+  n = rest;
+  const next = { ...n, depth: ((navCur && navCur.depth) || 0) + 1 };
+  if (navCur) {
+    const { depth, ...curRest } = navCur;
+    if (navKey(curRest) === navKey(n)) return; /* نفس الحالة: مفيش تكرار */
+  }
+  navCur = next;
+  try { history.pushState(next, ""); } catch (e) {}
+}
+function navReplace(n) {
+  navCur = { ...n, depth: (navCur && navCur.depth) || 0 };
+  try { history.replaceState(navCur, ""); } catch (e) {}
+}
+const navHome = (tab) => ({ ed: "dash", view: "app", tab, layer: null });
+function navBackOr(direct, layers) {
+  if (!navRestoring && navCur && navCur.depth > 0 &&
+      layers.includes(navCur.layer || navCur.view)) { history.back(); return; }
+  direct();
+}
+function openSidebarDom() {
+  $("sidebar").hidden = false;
+  $("sidebarOverlay").hidden = false;
+  document.body.classList.add("sidebar-open");
+  $("menuBtn").setAttribute("aria-expanded", "true");
+}
+function closeSidebarDom() {
+  if ($("sidebar").hidden) return;
+  $("sidebar").hidden = true;
+  $("sidebarOverlay").hidden = true;
+  document.body.classList.remove("sidebar-open");
+  $("menuBtn").setAttribute("aria-expanded", "false");
+}
+function resetRepsHome() {
+  state.currentUni = null; state.currentUniId = null; state.currentYear = null;
+  $("uniDetail").hidden = true; $("repDetail").hidden = true;
+  $("repsHome").hidden = false;
+}
+function resetTraineeHome() {
+  state.currentTraineeGroup = null;
+  $("traineeDetail").hidden = true;
+  $("traineesIntro").hidden = false;
+  $("traineeGrid").hidden = false;
+}
+function resetTeamHome() {
+  state.currentTeamGroup = null; state.currentTeamRow = null;
+  $("teamGroupDetail").hidden = true;
+  $("teamPersonDetail").hidden = true;
+  $("teamHome").hidden = false;
+  renderTeamGroups();
+}
+function applyNav(n) {
+  navRestoring = true;
+  try {
+    if (n.sidebar) openSidebarDom(); else closeSidebarDom();
+    if (n.view === "setup") { openSetup(false); pendingNav = null; return; }
+    const owner = state.me && state.me.role === "Owner";
+    if (!owner) { pendingNav = null; return; } /* بره الدخول: ما نرجّعش بيانات */
+    if (n.view !== "app") { show("appView"); }
+    else show("appView");
+    setTab(["reps", "trainees", "coordinators", "cadres", "team"].includes(n.tab)
+      ? n.tab : "reps", { nav: "none" });
+    pendingNav = null;
+    if (!n.layer) { resetRepsHome(); resetTraineeHome(); resetTeamHome(); return; }
+    if (n.layer === "uni" || n.layer === "rep") {
+      const uni = findUni(n.uni);
+      if (!uni || (n.layer === "rep" && !state.dataLoaded)) {
+        resetRepsHome(); pendingNav = n; return;
+      }
+      state.currentUni = uni.name; state.currentUniId = uni.id || null;
+      if (n.layer === "uni") { state.currentYear = null; renderUniDetail(uni); }
+      else { state.currentYear = n.year; renderRepDetail(uni, n.year, false); }
+      return;
+    }
+    if (n.layer === "trainee") { openTraineeGroup(n.group); return; }
+    if (n.layer === "teamGroup") {
+      state.currentTeamGroup = n.group; state.currentTeamRow = null;
+      if (!state.teamLoaded) { resetTeamHome(); state.currentTeamGroup = n.group; pendingNav = n; loadTeam(); return; }
+      renderTeamGroup(n.group); return;
+    }
+    if (n.layer === "teamPerson") {
+      const person = state.team.find((x) => x.row === n.row);
+      if (!person) { resetTeamHome(); pendingNav = n; if (!state.teamLoaded) loadTeam(); return; }
+      openTeamPerson(n.row); return;
+    }
+    if (n.layer === "teamAdd") {
+      if (state.currentTeamRow !== null || $("teamPersonDetail").hidden) $("addTeamBtn").click();
+      return;
+    }
+  } finally { navRestoring = false; }
+}
+function tryPendingNav() {
+  if (pendingNav && navCur && navKey(navCur) === navKey(pendingNav)) {
+    const n = pendingNav; pendingNav = null; applyNav(n);
+  }
+}
+window.addEventListener("popstate", (e) => {
+  const n = e.state;
+  if (!n || n.ed !== "dash") { closeSidebarDom(); return; }
+  navCur = n;
+  applyNav(n);
+  window.scrollTo({ top: 0 });
+});
+try {
+  const saved = localStorage.getItem(TAB_KEY);
+  navReplace({ ed: "dash", view: "login",
+    tab: ["reps", "trainees", "coordinators", "cadres", "team"].includes(saved) ? saved : "reps",
+    layer: null });
+} catch (e) {}
+
 function esc(s) {
   return String(s == null ? "" : s)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
@@ -326,14 +460,17 @@ function show(view) {
   ["setupView", "loginView", "deniedView", "appView"].forEach((v) => { $(v).hidden = v !== view; });
   $("mainTabs").hidden = view !== "appView";
 }
-function openSetup() {
+function openSetup(push = true) {
   refreshBackendSetup();
   $("setupError").hidden = true;
   show("setupView");
+  const n = { ed: "dash", view: "setup", tab: state.tab, layer: null };
+  if (push) navPush(n); else if (!navRestoring) navReplace(n);
 }
-$("settingsBtn").addEventListener("click", openSetup);
+$("settingsBtn").addEventListener("click", () => openSetup(true));
 $("setupBackBtn").addEventListener("click", () => {
-  show(state.me && state.me.role === "Owner" ? "appView" : "loginView");
+  navBackOr(() => show(state.me && state.me.role === "Owner" ? "appView" : "loginView"),
+    ["setup"]);
 });
 $("resetBackendBtn").addEventListener("click", () => {
   try {
@@ -367,7 +504,8 @@ $("saveBackendBtn").addEventListener("click", () => {
     } catch (e) {}
   }
   refreshBackendSetup();
-  if ((state.sessionToken || state.idToken) && state.me) { show("appView"); loadReps(true); }
+  if ((state.sessionToken || state.idToken) && state.me) {
+    show("appView"); navReplace(navHome(state.tab)); loadReps(true); }
   else restoreOrLogin();
 });
 
@@ -597,6 +735,8 @@ function loginErrorMessage(e) {
   return e.message;
 }
 function forceOut(message) {
+  closeSidebarDom();
+  navReplace({ ed: "dash", view: "login", tab: state.tab, layer: null });
   clearStoredAuth();
   clearCache();
   state.me = null;
@@ -694,6 +834,8 @@ async function restoreOrLogin() {
 }
 
 async function logout() {
+  closeSidebarDom();
+  navReplace({ ed: "dash", view: "login", tab: state.tab, layer: null });
   if (state.sessionToken) api("logout").catch(() => {}); /* صامت، والمسح المحلي فوري */
   clearStoredAuth();
   clearCache();
@@ -720,7 +862,8 @@ function enterApp(opts = {}) {
   $("logoutBtn").hidden = false;
   show("appView");
   const savedTab = localStorage.getItem(TAB_KEY);
-  setTab(["reps", "trainees", "coordinators", "cadres", "team"].includes(savedTab) ? savedTab : "reps");
+  setTab(["reps", "trainees", "coordinators", "cadres", "team"].includes(savedTab) ? savedTab : "reps",
+    { nav: "init" });
   applyCachedSummary();
   renderGroupBlocks();
   renderKpis();
@@ -731,7 +874,8 @@ function enterApp(opts = {}) {
 /* ---------- التابات ---------- */
 const TAB_IDS = { reps: "tabReps", trainees: "tabTrainees",
   coordinators: "tabCoordinators", cadres: "tabCadres", team: "tabTeam" };
-function setTab(which) {
+function setTab(which, opts = {}) {
+  const prevTab = state.tab;
   state.tab = which;
   try { localStorage.setItem(TAB_KEY, which); } catch (e) {}
   Object.entries(TAB_IDS).forEach(([key, id]) => {
@@ -744,6 +888,15 @@ function setTab(which) {
   $("cadresPane").hidden = which !== "cadres";
   $("teamPane").hidden = which !== "team";
   if (which === "team" && !state.teamLoaded) loadTeam();
+  if (opts.nav === "init") {
+    /* أول دخول/ريفريش: replace على أول حالة، والتاب المحفوظ يرجع */
+    if (!navInitDone) { navInitDone = true; navReplace(navHome(which)); }
+  } else if (opts.nav !== "none" && !navRestoring) {
+    if (which === prevTab && navCur && !navCur.layer && navCur.view === "app") return;
+    resetRepsHome(); resetTraineeHome(); resetTeamHome();
+    navPush(navHome(which));
+    window.scrollTo({ top: 0 });
+  }
 }
 $("tabReps").addEventListener("click", () => setTab("reps"));
 $("tabTrainees").addEventListener("click", () => setTab("trainees"));
@@ -809,6 +962,7 @@ function applyDashData(data) {
     if (uni && state.currentYear) renderRepDetail(uni, state.currentYear, false);
     else if (uni) renderUniDetail(uni);
   }
+  tryPendingNav();
 }
 function findUni(key) {
   return state.universities.find((u) => u.id && u.id === key) ||
@@ -1032,7 +1186,7 @@ function renderUniversities() {
         ${!u.department && u.type ? ` — ${esc(u.type)}` : ""}
         ${u.responsible ? `<br>المسؤول: ${esc(u.responsible)}` : ""}
       </div>
-      <div class="uni-progress" aria-hidden="true"><i style="width:${total ? Math.round(known / total * 100) : 0}%"></i></div>
+      <div class="uni-progress" aria-hidden="true"><i style="transform:scaleX(${total ? (known / total).toFixed(3) : 0})"></i></div>
       <div class="uni-progress-label">اكتمال المناديب ${known} من ${total}</div>
     </button>`;
   }).join("");
@@ -1052,6 +1206,7 @@ function openUni(key) {
   state.currentUniId = uni.id || null;
   state.currentYear = null;
   renderUniDetail(uni);
+  navPush({ ed: "dash", view: "app", tab: "reps", layer: "uni", uni: uni.id || uni.name });
   focusHeading("uniTitle");
 }
 function renderUniDetail(uni) {
@@ -1110,6 +1265,8 @@ function renderUniDetail(uni) {
     btn.addEventListener("click", () => {
       state.currentYear = btn.dataset.year;
       renderRepDetail(uni, state.currentYear);
+      if (state.dataLoaded) navPush({ ed: "dash", view: "app", tab: "reps",
+        layer: "rep", uni: uni.id || uni.name, year: state.currentYear });
     }));
 }
 $("toggleUniExtra").addEventListener("click", () => {
@@ -1119,18 +1276,17 @@ $("toggleUniExtra").addEventListener("click", () => {
   $("toggleUniExtra").textContent = body.hidden ? "إظهار باقي البيانات" : "إخفاء باقي البيانات";
 });
 $("uniBackBtn").addEventListener("click", () => {
-  state.currentUni = null;
-  state.currentUniId = null;
-  state.currentYear = null;
-  $("uniDetail").hidden = true;
-  $("repDetail").hidden = true;
-  $("repsHome").hidden = false;
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  navBackOr(() => {
+    resetRepsHome();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, ["uni"]);
 });
 $("repBackBtn").addEventListener("click", () => {
-  state.currentYear = null;
-  const uni = findUni(state.currentUniId || state.currentUni);
-  if (uni) { renderUniDetail(uni); focusHeading("uniTitle"); }
+  navBackOr(() => {
+    state.currentYear = null;
+    const uni = findUni(state.currentUniId || state.currentUni);
+    if (uni) { renderUniDetail(uni); focusHeading("uniTitle"); }
+  }, ["rep"]);
 });
 
 function phoneNumbers(phone) {
@@ -1466,14 +1622,17 @@ $("globalSearch").addEventListener("input", () => {
     btn.addEventListener("click", () => {
       const hit = hits[Number(btn.dataset.hit)];
       clearSearch();
-      if (hit.teamRow) { setTab("team"); openTeamPerson(hit.teamRow); return; }
-      if (hit.group) { setTab("trainees"); openTraineeGroup(hit.group); return; }
-      setTab("reps");
+      if (hit.teamRow) { setTab("team", { nav: "none" }); openTeamPerson(hit.teamRow); return; }
+      if (hit.group) { setTab("trainees", { nav: "none" }); openTraineeGroup(hit.group); return; }
+      setTab("reps", { nav: "none" });
       const uni = findUni(hit.uni);
-      if (uni) { state.currentUni = uni.name; state.currentUniId = uni.id || null; }
       if (!uni) return;
-      if (hit.year) { state.currentYear = hit.year; renderRepDetail(uni, hit.year); }
-      else { state.currentYear = null; renderUniDetail(uni); }
+      if (hit.year) {
+        state.currentUni = uni.name; state.currentUniId = uni.id || null;
+        state.currentYear = hit.year; renderRepDetail(uni, hit.year);
+        if (state.dataLoaded) navPush({ ed: "dash", view: "app", tab: "reps",
+          layer: "rep", uni: uni.id || uni.name, year: hit.year });
+      } else openUni(hit.uni);
     }));
 });
 
@@ -1515,6 +1674,7 @@ function renderGroupBlocks() {
 }
 function openTraineeGroup(letter) {
   state.currentTraineeGroup = letter;
+  navPush({ ed: "dash", view: "app", tab: "trainees", layer: "trainee", group: letter });
   $("traineesIntro").hidden = true;
   $("traineeGrid").hidden = true;
   $("traineeDetail").hidden = false;
@@ -1526,10 +1686,10 @@ function openTraineeGroup(letter) {
     : "لسه الشيت ما اتوصلش للجروب ده. الصق لينكه لما يجهز.";
 }
 $("traineeBackBtn").addEventListener("click", () => {
-  $("traineeDetail").hidden = true;
-  $("traineesIntro").hidden = false;
-  $("traineeGrid").hidden = false;
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  navBackOr(() => {
+    resetTraineeHome();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, ["trainee"]);
 });
 
 function syncLinkInputs() {
@@ -1625,6 +1785,7 @@ function applyTeamData(data) {
     const person = state.team.find((p) => p.row === state.currentTeamRow);
     if (person) renderTeamPerson(person, false);
   }
+  tryPendingNav();
 }
 function teamGroups() {
   const map = new Map();
@@ -1670,6 +1831,8 @@ function renderTeamGroups(errorText) {
     btn.addEventListener("click", () => {
       state.currentTeamGroup = btn.dataset.teamGroup;
       renderTeamGroup(state.currentTeamGroup);
+      navPush({ ed: "dash", view: "app", tab: "team", layer: "teamGroup",
+        group: state.currentTeamGroup });
       focusHeading("teamGroupTitle");
     }));
 }
@@ -1730,23 +1893,23 @@ function renderTeamGroup(group) {
     btn.addEventListener("click", () => openTeamPerson(Number(btn.dataset.teamRow))));
 }
 $("teamGroupBackBtn").addEventListener("click", () => {
-  state.currentTeamGroup = null;
-  $("teamGroupDetail").hidden = true;
-  $("teamPersonDetail").hidden = true;
-  $("teamHome").hidden = false;
-  renderTeamGroups();
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  navBackOr(() => {
+    resetTeamHome();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, ["teamGroup"]);
 });
 $("teamPersonBackBtn").addEventListener("click", () => {
-  state.currentTeamRow = null;
-  if (state.currentTeamGroup) {
-    renderTeamGroup(state.currentTeamGroup);
-    focusHeading("teamGroupTitle");
-  } else {
-    $("teamPersonDetail").hidden = true;
-    $("teamHome").hidden = false;
-    renderTeamGroups();
-  }
+  navBackOr(() => {
+    state.currentTeamRow = null;
+    if (state.currentTeamGroup) {
+      renderTeamGroup(state.currentTeamGroup);
+      focusHeading("teamGroupTitle");
+    } else {
+      $("teamPersonDetail").hidden = true;
+      $("teamHome").hidden = false;
+      renderTeamGroups();
+    }
+  }, ["teamPerson", "teamAdd"]);
 });
 function openTeamPerson(row) {
   const person = state.team.find((p) => p.row === row);
@@ -1754,6 +1917,7 @@ function openTeamPerson(row) {
   state.currentTeamGroup = (person.group || "?").toUpperCase();
   state.currentTeamRow = row;
   renderTeamPerson(person);
+  navPush({ ed: "dash", view: "app", tab: "team", layer: "teamPerson", row });
 }
 function teamFieldInput([key, label, type], value) {
   const wide = type === "textarea" ? " full" : "";
@@ -1834,6 +1998,7 @@ $("toggleTeamMore").addEventListener("click", () => {
 });
 $("addTeamBtn").addEventListener("click", () => {
   state.currentTeamRow = null;
+  navPush({ ed: "dash", view: "app", tab: "team", layer: "teamAdd" });
   $("teamHome").hidden = true;
   $("teamGroupDetail").hidden = true;
   $("teamPersonDetail").hidden = false;
@@ -1896,31 +2061,31 @@ $("deleteTeamConfirmBtn").addEventListener("click", async () => {
     });
     state.currentTeamRow = null;
     applyTeamData(data);
-    if (state.currentTeamGroup) renderTeamGroup(state.currentTeamGroup);
+    if (state.currentTeamGroup) {
+      renderTeamGroup(state.currentTeamGroup);
+      navReplace({ ed: "dash", view: "app", tab: "team", layer: "teamGroup",
+        group: state.currentTeamGroup });
+    }
     showOk("اتحذف المتقدم من الشيت ✅");
   } catch (err) { showError(err.message); }
 });
 
 /* ---------- البداية ---------- */
 if (backendUrl()) restoreOrLogin();
-else openSetup();
+else openSetup(false);
 
 /* قائمة المنصة الجانبية */
 const menuBtn = document.getElementById('menuBtn');
 if (menuBtn) {
   const openSidebar = () => {
-    document.getElementById('sidebar').hidden = false;
-    document.getElementById('sidebarOverlay').hidden = false;
-    document.body.classList.add('sidebar-open');
-    menuBtn.setAttribute('aria-expanded', 'true');
+    openSidebarDom();
+    if (navCur && !navCur.sidebar) navPush({ ...navCur, sidebar: true });
     document.getElementById('sidebarClose').focus();
   };
   menuBtn.onclick = openSidebar;
   const closeSidebar = () => {
-    document.getElementById('sidebar').hidden = true;
-    document.getElementById('sidebarOverlay').hidden = true;
-    document.body.classList.remove('sidebar-open');
-    menuBtn.setAttribute('aria-expanded', 'false');
+    if (navCur && navCur.sidebar && navCur.depth > 0) { history.back(); return; }
+    closeSidebarDom();
     menuBtn.focus();
   };
   document.addEventListener('keydown', (e) => {

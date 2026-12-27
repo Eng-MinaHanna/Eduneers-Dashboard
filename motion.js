@@ -5,6 +5,10 @@ if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)ret
 function ready(fn){document.readyState!=="loading"?fn():document.addEventListener("DOMContentLoaded",fn)}
 ready(function(){
  var G=window.gsap; if(!G)return; // site works fully without CDN
+ // 120Hz: GSAP ticker rides requestAnimationFrame = display refresh
+ // (60/90/120Hz). Never call G.ticker.fps(...) — that caps it.
+ // lagSmoothing(0) keeps tween time true to the clock at any Hz.
+ try{G.ticker.lagSmoothing(0)}catch(e){}
  var EASE="expo.out";
  // Entrance stagger for cards/blocks as they appear (IntersectionObserver, once each)
  var sel=".card,.uni-block,.block,.kpi,.group-card,.user-card,.lecture-card,.contact-card,.student,.rank-row,.audit-row,.log-row";
