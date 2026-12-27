@@ -1195,7 +1195,7 @@ function renderUniversities() {
 }
 
 function focusHeading(id) {
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  window.scrollTo({ top: 0, behavior: "auto" });
   const el = $(id);
   if (el) el.focus({ preventScroll: true });
 }
@@ -1278,7 +1278,7 @@ $("toggleUniExtra").addEventListener("click", () => {
 $("uniBackBtn").addEventListener("click", () => {
   navBackOr(() => {
     resetRepsHome();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: "auto" });
   }, ["uni"]);
 });
 $("repBackBtn").addEventListener("click", () => {
@@ -1668,7 +1668,7 @@ function renderGroupBlocks() {
             " هتتفعّل أول ما نشوف شكل أعمدة الشيت ونثبتها."
           : "شيت الكوردينتور والكوادر لسه ما وصلش. اربط لينكه من فوق، " +
             "وبعد ما نشوف أعمدته هنفعّل بلوكات Group " + btn.dataset.group + ".");
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        window.scrollTo({ top: 0, behavior: "auto" });
       }
     }));
 }
@@ -1688,7 +1688,7 @@ function openTraineeGroup(letter) {
 $("traineeBackBtn").addEventListener("click", () => {
   navBackOr(() => {
     resetTraineeHome();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: "auto" });
   }, ["trainee"]);
 });
 
@@ -1895,7 +1895,7 @@ function renderTeamGroup(group) {
 $("teamGroupBackBtn").addEventListener("click", () => {
   navBackOr(() => {
     resetTeamHome();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: "auto" });
   }, ["teamGroup"]);
 });
 $("teamPersonBackBtn").addEventListener("click", () => {
