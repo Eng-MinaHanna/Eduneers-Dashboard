@@ -283,7 +283,7 @@ textarea { resize: vertical; }
 .search-hit:hover { border-color: var(--amber); }
 .search-hit b { font-size: 16px; }
 .search-hit span { color: var(--muted); font-weight: 700; font-size: 14px; }
-.kpi-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 12px 0; }
+.kpi-strip { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 12px 0; }
 .kpi {
   background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
   padding: 10px 14px; display: flex; flex-direction: column; gap: 1px; min-width: 0;
@@ -322,7 +322,7 @@ textarea { resize: vertical; }
 .uni-progress { height: 8px; border-radius: 999px; background: var(--bg-soft); overflow: hidden; margin-top: 12px; }
 .uni-progress i { display: block; height: 100%; width: 100%; border-radius: 999px; transform-origin: 100% 50%; background: linear-gradient(90deg, #0891b2, #ffb020); }
 .uni-progress-label { color: var(--faint); font-size: 12px; font-weight: 800; margin-top: 5px; }
-/* ألوان حالة الجامعة حسب اكتمال المناديب: مكتملة أخضر،
+/* ألوان حالة البلوكات: مكتملة أخضر،
    شغالين فيها برتقالي (1) لأصفر (3)، لسه مفيش حد أحمر */
 .uni-complete { --uni-bg: var(--uni-complete-bg); --uni-line: var(--uni-complete-line); --uni-text: var(--uni-complete-text); }
 .uni-partial-1 { --uni-bg: var(--uni-p1-bg); --uni-line: var(--uni-p1-line); --uni-text: var(--uni-p1-text); }
@@ -482,7 +482,7 @@ textarea { resize: vertical; }
   input, select, textarea { font-size: 16px; }
   .sidebar { width: min(94vw, 360px); }
 }
-@media (max-width: 1100px) { .kpi-strip { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 1100px) { .kpi-strip { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 380px) {
   .group-grid { grid-template-columns: repeat(2, 1fr); }
   .brand h1 { font-size: 16px; }
@@ -497,28 +497,6 @@ textarea { resize: vertical; }
 .status-incomplete { background:rgba(240,140,170,.25); }
 .status-unreachable { background:rgba(220,50,50,.20); }
 .status-not_exists { background:rgba(120,120,120,.30); }
-
-/* ---------- فلاتر المناديب v15 ---------- */
-.reps-filters { padding: 16px 18px; }
-.filters-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.filters-head h3 { margin: 0; font-size: 17px; }
-.filter-count { color: var(--amber); font-weight: 900; font-size: 14px; margin-inline-start: auto; }
-.filters-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 2px 14px; }
-.filters-grid .field { margin: 6px 0; }
-.filters-grid select { min-height: 48px; }
-.uni-type-badge {
-  display: inline-block; vertical-align: middle; background: var(--panel);
-  color: var(--blue); border: 1px solid var(--blue); border-radius: 999px;
-  padding: 1px 10px; font-size: 12px; font-weight: 800; margin-inline-start: 6px;
-  white-space: nowrap;
-}
-@media (max-width: 820px) {
-  .reps-filters { padding: 14px; }
-  .filters-grid { grid-template-columns: 1fr 1fr; gap: 2px 10px; }
-  .filters-grid select { font-size: 15px; padding: 12px 12px 12px 34px; }
-  .filter-count { margin-inline-start: 0; width: 100%; order: 3; }
-}
-@media (max-width: 420px) { .filters-grid { grid-template-columns: 1fr; } }
 
 /* ===== React pilot motion system (2026-12-26): 150-250ms ease-out, scale(.95) popups ===== */
 :root{--ease:cubic-bezier(.22,1,.36,1);--dur-fast:.15s;--dur:.18s;--dur-pop:.22s;--dur-slow:.25s}

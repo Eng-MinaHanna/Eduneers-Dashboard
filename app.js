@@ -60,9 +60,7 @@ function loadFail(text, seq) {
 }
 const LOAD_LABELS = {
   login: 'تسجيل الدخول', me: 'التأكد من حسابك', logout: 'تسجيل الخروج',
-  dashReps: 'تحميل المناديب من الشيت', dashRepSave: 'حفظ المندوب في الشيت',
-  dashRepDelete: 'حذف المندوب من الشيت', dashAddUniversity: 'إضافة الجامعة في الشيت',
-  dashUniversitySave: 'حفظ تعديل الجامعة', dashSetLink: 'حفظ ربط الشيت',
+  dashSetLink: 'حفظ ربط الشيت',
   dashTeam: 'تحميل Eduneers Team من الشيت', dashTeamSave: 'حفظ المتقدم في الشيت',
   dashTeamDelete: 'حذف المتقدم من الشيت',
 };
@@ -71,7 +69,7 @@ const LOAD_LABELS = {
    وتسجيل الخروج المحلي. اللي طلبه بنفسه (حفظ/حذف/إضافة/
    ربط شيت/تحديث يدوي/تسجيل دخول) بس هو اللي يظهر له
    شريط التقدم لحد «تم» أو الخطأ. */
-const SILENT_ACTIONS = new Set(['me', 'dashReps', 'dashTeam', 'dashTeamPhoto', 'logout']);
+const SILENT_ACTIONS = new Set(['me', 'dashTeam', 'dashTeamPhoto', 'logout']);
 async function api(action, payload = {}, opts = {}) {
   const label = LOAD_LABELS[action] || action;
   const visible = opts.show === true ||
@@ -198,16 +196,20 @@ window.addEventListener("appinstalled", () => {
 const $ = (id) => document.getElementById(id);
 const state = {
   idToken: null, sessionToken: null, me: null,
-  universities: [], dataLoaded: false, links: { trainees: {}, staff: "" },
-  team: [], teamLoaded: false, currentTeamGroup: null, currentTeamRow: null,
-  cachedSummary: false, teamSummary: null, repsError: "", teamError: "", ownSession: false,
-  currentUni: null, currentUniId: null, currentYear: null, currentTraineeGroup: null,
-  repsSource: "",
-  tab: "reps",
+  links: { trainees: {}, staff: "" },
+  team: [], teamLoaded: false, teamLoading: false,
+  currentTeamGroup: null, currentTeamRow: null,
+  teamSummary: null, teamError: "", ownSession: false,
+  currentTraineeGroup: null,
+  tab: "team",
 };
+/* التابات الحالية بس. أي تاب محفوظ قديم (زي reps) بيترحّل
+   تلقائياً لتاب Eduneers Team، وهو الافتراضي. */
+const TAB_ORDER = ["trainees", "coordinators", "cadres", "team"];
+const normalizeTab = (tab) => TAB_ORDER.includes(tab) ? tab : "team";
 
 /* ---------- زرار رجوع أندرويد (history) ----------
-   كل ضغطة تنقّل بتتسجل: تاب، جامعة، دفعة/مندوب، جروب متدربين،
+   كل ضغطة تنقّل بتتسجل: تاب، جروب متدربين،
    جروب تيم، شخص، إضافة متقدم، إعدادات، قائمة جانبية. الرجوع
    بيقفل أحدث طبقة الأول وبعدين يرجع للتاب اللي قبله، ومبيخرجش
    من السايت غير من أول حالة (depth 0). البحث والفلاتر inline
@@ -250,11 +252,6 @@ function closeSidebarDom() {
   document.body.classList.remove("sidebar-open");
   $("menuBtn").setAttribute("aria-expanded", "false");
 }
-function resetRepsHome() {
-  state.currentUni = null; state.currentUniId = null; state.currentYear = null;
-  $("uniDetail").hidden = true; $("repDetail").hidden = true;
-  $("repsHome").hidden = false;
-}
 function resetTraineeHome() {
   state.currentTraineeGroup = null;
   $("traineeDetail").hidden = true;
@@ -277,20 +274,9 @@ function applyNav(n) {
     if (!owner) { pendingNav = null; return; } /* بره الدخول: ما نرجّعش بيانات */
     if (n.view !== "app") { show("appView"); }
     else show("appView");
-    setTab(["reps", "trainees", "coordinators", "cadres", "team"].includes(n.tab)
-      ? n.tab : "reps", { nav: "none" });
+    setTab(normalizeTab(n.tab), { nav: "none" });
     pendingNav = null;
-    if (!n.layer) { resetRepsHome(); resetTraineeHome(); resetTeamHome(); return; }
-    if (n.layer === "uni" || n.layer === "rep") {
-      const uni = findUni(n.uni);
-      if (!uni || (n.layer === "rep" && !state.dataLoaded)) {
-        resetRepsHome(); pendingNav = n; return;
-      }
-      state.currentUni = uni.name; state.currentUniId = uni.id || null;
-      if (n.layer === "uni") { state.currentYear = null; renderUniDetail(uni); }
-      else { state.currentYear = n.year; renderRepDetail(uni, n.year, false); }
-      return;
-    }
+    if (!n.layer) { resetTraineeHome(); resetTeamHome(); return; }
     if (n.layer === "trainee") { openTraineeGroup(n.group); return; }
     if (n.layer === "teamGroup") {
       state.currentTeamGroup = n.group; state.currentTeamRow = null;
@@ -306,6 +292,7 @@ function applyNav(n) {
       if (state.currentTeamRow !== null || $("teamPersonDetail").hidden) $("addTeamBtn").click();
       return;
     }
+    resetTraineeHome(); resetTeamHome(); /* طبقة قديمة مش موجودة دلوقتي */
   } finally { navRestoring = false; }
 }
 function tryPendingNav() {
@@ -323,7 +310,7 @@ window.addEventListener("popstate", (e) => {
 try {
   const saved = localStorage.getItem(TAB_KEY);
   navReplace({ ed: "dash", view: "login",
-    tab: ["reps", "trainees", "coordinators", "cadres", "team"].includes(saved) ? saved : "reps",
+    tab: normalizeTab(saved),
     layer: null });
 } catch (e) {}
 
@@ -380,7 +367,7 @@ function idTokenAlive(token) {
   } catch (e) { return false; }
 }
 /* كاش الهوية بس عشان الدخول الفوري من غير وميض شاشة دخول.
-   بيانات المناديب وأرقامهم مش بتتخزن في المتصفح. */
+   بيانات المتقدمين وأرقامهم مش بتتخزن في المتصفح. */
 function saveCache() {
   try {
     const prev = readCache() || {};
@@ -388,27 +375,16 @@ function saveCache() {
       { me: state.me, summary: prev.summary || null }));
   } catch (e) {}
 }
-/* ملخص أرقام وبلوكات بس عشان أول فتح يظهر فوراً من غير وميض
-   فراغ أو «—». أسماء وأرقام تواصل المناديب والمتقدمين مش
-   بتتخزن في المتصفح أبداً. */
+/* ملخص أرقام وربط شيتات بس عشان أول فتح يظهر فوراً من غير
+   وميض فراغ أو «—». أسماء وأرقام تواصل المتقدمين مش بتتخزن
+   في المتصفح أبداً، وأي ملخص قديم لبيانات اتشالت بيتمسح. */
 function saveSummary() {
   try {
     const prev = readCache() || {};
     const summary = prev.summary || {};
-    if (state.dataLoaded) {
-      summary.universities = state.universities.map((u) => ({
-        id: u.id || "", name: u.name, department: u.department || "",
-        knownReps: u.knownReps, knownSizes: u.knownSizes,
-        totalCohorts: u.totalCohorts,
-        priority: u.priority || "", type: u.type || "",
-        responsible: u.responsible || "",
-        cohorts: (u.cohorts || []).map((c) => ({ year: c.year, size: c.size || "",
-          exists: c.exists !== false, known: !!c.name, role: c.role || "",
-          statusKey: c.statusKey || "", hasPhone: !!c.phone })),
-      }));
-      summary.repsSource = state.repsSource;
-      summary.links = state.links;
-    }
+    delete summary.universities;
+    delete summary.repsSource;
+    summary.links = state.links;
     if (state.teamLoaded) {
       const groups = {};
       state.team.forEach((person) => {
@@ -426,13 +402,15 @@ function applyCachedSummary() {
   const cache = readCache();
   const summary = cache && cache.summary;
   if (!summary) return;
-  if (!state.dataLoaded && Array.isArray(summary.universities) &&
-      summary.universities.length) {
-    state.universities = summary.universities;
-    state.repsSource = summary.repsSource || "";
-    if (summary.links) state.links = summary.links;
-    state.cachedSummary = true;
+  if (summary.universities || summary.repsSource) {
+    delete summary.universities;
+    delete summary.repsSource;
+    try {
+      localStorage.setItem(CACHE_KEY,
+        JSON.stringify({ me: cache.me || state.me, summary }));
+    } catch (e) {}
   }
+  if (summary.links) state.links = summary.links;
   if (!state.teamLoaded && summary.team) state.teamSummary = summary.team;
 }
 function readCache() {
@@ -505,7 +483,8 @@ $("saveBackendBtn").addEventListener("click", () => {
   }
   refreshBackendSetup();
   if ((state.sessionToken || state.idToken) && state.me) {
-    show("appView"); navReplace(navHome(state.tab)); loadReps(true); }
+    show("appView"); navReplace(navHome(state.tab));
+    renderGroupBlocks(); syncLinkInputs(); renderKpis(); loadTeam(true); }
   else restoreOrLogin();
 });
 
@@ -740,11 +719,9 @@ function forceOut(message) {
   clearStoredAuth();
   clearCache();
   state.me = null;
-  state.universities = [];
-  state.dataLoaded = false;
+  state.links = { trainees: {}, staff: "" };
   state.team = [];
   state.teamLoaded = false;
-  state.cachedSummary = false;
   state.teamSummary = null;
   renderKpis();
   $("logoutBtn").hidden = true;
@@ -823,7 +800,7 @@ async function restoreOrLogin() {
       /* تأكد خلفي فشل لسبب عابر أو خادم قديم: ما نزعجش مينا
          ولا نطرده. البيانات هتحاول توصل في الخلفية، ولو الخادم
          قديم فعلاً رسالة التحميل هي اللي هتوضح الحل. */
-      loadReps();
+      loadTeam();
     } else {
       $("loginStatus").hidden = true;
       showLogin();
@@ -840,11 +817,9 @@ async function logout() {
   clearStoredAuth();
   clearCache();
   state.me = null;
-  state.universities = [];
-  state.dataLoaded = false;
+  state.links = { trainees: {}, staff: "" };
   state.team = [];
   state.teamLoaded = false;
-  state.cachedSummary = false;
   state.teamSummary = null;
   renderKpis();
   $("logoutBtn").hidden = true;
@@ -862,19 +837,19 @@ function enterApp(opts = {}) {
   $("logoutBtn").hidden = false;
   show("appView");
   const savedTab = localStorage.getItem(TAB_KEY);
-  setTab(["reps", "trainees", "coordinators", "cadres", "team"].includes(savedTab) ? savedTab : "reps",
-    { nav: "init" });
+  setTab(normalizeTab(savedTab), { nav: "init" });
   applyCachedSummary();
   renderGroupBlocks();
+  syncLinkInputs();
   renderKpis();
-  renderUniversities();
-  if (!opts.skipLoad) loadReps();
+  if (!opts.skipLoad) loadTeam();
 }
 
 /* ---------- التابات ---------- */
-const TAB_IDS = { reps: "tabReps", trainees: "tabTrainees",
+const TAB_IDS = { trainees: "tabTrainees",
   coordinators: "tabCoordinators", cadres: "tabCadres", team: "tabTeam" };
 function setTab(which, opts = {}) {
+  which = normalizeTab(which);
   const prevTab = state.tab;
   state.tab = which;
   try { localStorage.setItem(TAB_KEY, which); } catch (e) {}
@@ -882,7 +857,6 @@ function setTab(which, opts = {}) {
     $(id).classList.toggle("active", key === which);
     $(id).setAttribute("aria-selected", key === which ? "true" : "false");
   });
-  $("repsPane").hidden = which !== "reps";
   $("traineesPane").hidden = which !== "trainees";
   $("coordinatorsPane").hidden = which !== "coordinators";
   $("cadresPane").hidden = which !== "cadres";
@@ -893,18 +867,17 @@ function setTab(which, opts = {}) {
     if (!navInitDone) { navInitDone = true; navReplace(navHome(which)); }
   } else if (opts.nav !== "none" && !navRestoring) {
     if (which === prevTab && navCur && !navCur.layer && navCur.view === "app") return;
-    resetRepsHome(); resetTraineeHome(); resetTeamHome();
+    resetTraineeHome(); resetTeamHome();
     navPush(navHome(which));
     window.scrollTo({ top: 0 });
   }
 }
-$("tabReps").addEventListener("click", () => setTab("reps"));
 $("tabTrainees").addEventListener("click", () => setTab("trainees"));
 $("tabCoordinators").addEventListener("click", () => setTab("coordinators"));
 $("tabCadres").addEventListener("click", () => setTab("cadres"));
 $("tabTeam").addEventListener("click", () => setTab("team"));
 $("mainTabs").addEventListener("keydown", (e) => {
-  const order = ["reps", "trainees", "coordinators", "cadres", "team"];
+  const order = TAB_ORDER;
   const i = order.indexOf(state.tab);
   let next = null;
   if (e.key === "ArrowLeft") next = order[(i + 1) % order.length];
@@ -914,381 +887,23 @@ $("mainTabs").addEventListener("keydown", (e) => {
   if (next) { e.preventDefault(); setTab(next); $(TAB_IDS[next]).focus(); }
 });
 
-/* ---------- المناديب ---------- */
-async function loadReps(manual = false) {
-  if (manual) showError("");
-  try {
-    const data = await api("dashReps", {}, { show: manual });
-    state.repsError = "";
-    applyDashData(data);
-  } catch (e) {
-    if (isAccountGone(e)) { forceOut(loginErrorMessage(e)); return; }
-    if (e.code === "forbidden") {
-      $("deniedText").textContent = e.message;
-      show("deniedView");
-      return;
-    }
-    /* فشل خلفي وفيه بيانات ظاهرة: تفضل زي ما هي بهدوء. */
-    if (!manual && (state.dataLoaded || state.cachedSummary) &&
-        e.code !== "unknown_action") return;
-    /* مفيش بيانات ظاهرة: السبب الحقيقي يظهر فوراً حتى لو التحميل
-       كان تلقائياً، لأنه محتاج خطوة من مينا. */
-    state.repsError = dataErrorMessage(e, "المناديب");
-    showError(state.repsError, () => loadReps(true));
-    renderKpis("error");
-    renderUniversities();
-  }
-}
-$("refreshRepsBtn").addEventListener("click", () => loadReps(true));
-$("refreshTraineesBtn").addEventListener("click", () => loadReps(true));
-$("refreshCoordBtn").addEventListener("click", () => loadReps(true));
-$("refreshCadreBtn").addEventListener("click", () => loadReps(true));
-
-function applyDashData(data) {
-  if (Array.isArray(data.universities)) {
-    state.universities = data.universities;
-    state.repsSource = data.source || "";
-    state.dataLoaded = true;
-  }
-  if (data.links) state.links = data.links;
-  if (state.dataLoaded) state.cachedSummary = false;
-  saveSummary();
-  renderKpis();
-  renderUniversities();
+/* تحديث تابات المتدربين/الكوردينتور/الكوادر: إعادة عرض من
+   آخر ربط محفوظ، من غير أي تحميل بيانات إضافي. */
+function refreshPlaceholderTabs() {
   renderGroupBlocks();
   syncLinkInputs();
-  if (state.currentUni || state.currentUniId) {
-    const uni = findUni(state.currentUniId || state.currentUni);
-    if (uni && state.currentYear) renderRepDetail(uni, state.currentYear, false);
-    else if (uni) renderUniDetail(uni);
-  }
-  tryPendingNav();
+  renderKpis();
+  showOk("اتحدّث العرض ✅");
 }
-function findUni(key) {
-  return state.universities.find((u) => u.id && u.id === key) ||
-    state.universities.find((u) => u.name === key) || null;
-}
-function uniTotal(u) {
-  return u.totalCohorts != null ? Number(u.totalCohorts) || 0 : 4;
-}
-const UNI_EXTRA_LABELS = [
-  ["cadres2", "كوادر مطلوبة — دفعة تانية"], ["cadres3", "كوادر مطلوبة — دفعة تالتة"],
-  ["coordinators4", "منسقين من دفعة رابعة"], ["families", "الأسر المؤثرة"],
-  ["event", "الايفنت المطلوب"], ["eventDate", "الموعد المقترح"],
-  ["accreditation", "اعتماد التدريب كتدريب صيفي"], ["notes", "ملاحظات"],
-  ["target2", "تارجت دبلومة 2027 — دفعة تانية"],
-  ["target3", "تارجت دبلومة 2027 — دفعة تالتة"],
-  ["target4", "تارجت دبلومة 2027 — دفعة رابعة"],
-  ["targetTotal", "تارجت دبلومة 2027 — الإجمالي"],
-  ["bookings", "أعداد الحجز حتى الآن"],
-  ["roundsTotal", "الإجمالي في راوند 7 وراوند 8"],
-];
-function isOriginalSource() { return state.repsSource === "original2027"; }
-function syncUniFormMode() {
-  const orig = isOriginalSource();
-  ["newUniPriority", "newUniType", "newUniResponsible",
-   "editUniPriority", "editUniType", "editUniResponsible"].forEach((id) => {
-    const el = $(id);
-    if (el && el.closest("label")) el.closest("label").hidden = orig;
-  });
-  if ($("newUniDepartmentField")) $("newUniDepartmentField").hidden = !orig;
-  if ($("editUniDepartmentField")) $("editUniDepartmentField").hidden = !orig;
-}
-
-
-/* ---------- فلاتر المناديب ---------- */
-/* تصنيف نوع الجامعة من الاسم، لأن الشيت المرجعي مفيهوش عمود نوع.
-   لو البيانات فيها نوع صريح من Backend قديم بيُستخدم الأول.
-   القوائم دي هي مكان التعديل الوحيد لو ظهرت جامعة جديدة. */
-const UNI_TYPE_LABELS = { gov: "حكومية", private: "خاصة", ahlia: "أهلية", institute: "معهد" };
-const AHLIA_NAMES = ["الأهلية", "الملك سلمان", "الجلالة", "العلمين الدولية",
-  "المنصورة الجديدة", "شرق بورسعيد", "الإسماعيلية الجديدة"];
-const PRIVATE_NAMES = ["6 أكتوبر", "٦ أكتوبر", "أكتوبر للعلوم الحديثة",
-  "مصر للعلوم والتكنولوجيا", "الألمانية", "البريطانية", "الأمريكية",
-  "المستقبل", "بدر", "حورس", "الدلتا للعلوم", "فاروس", "النهضة", "سيناء",
-  "النيل", "زويل", "هليوبوليس", "الجيزة الجديدة", "الأهرام الكندية",
-  "مصر الدولية", "الحديثة للتكنولوجيا", "العربية المفتوحة", "الفرنسية",
-  "الروسية", "الصينية", "الكندية", "السلام", "اللوتس", "الريادة",
-  "هيرتفوردشاير", "كوفنتري", "المعرفة", "الحياة", "سفنكس", "ميريت",
-  "دراية", "الصالحية الجديدة", "المصرية للتعلم الإلكتروني", "وادي النيل",
-  "الجامعة البريطانية", "الجامعة الألمانية", "جامعة مصر", "نيو جيزة",
-  "New Giza", "MUST", "GUC", "BUE", "AUC", "FUE", "MSA", "MIU", "MTI"];
-function uniTypeKey(u) {
-  const explicit = String(u.uniType || (!isOriginalSource() ? u.type : "") || "").trim();
-  if (explicit) {
-    if (/معهد|معاهد/.test(explicit)) return "institute";
-    if (/أهلي/.test(explicit)) return "ahlia";
-    if (/خاص/.test(explicit)) return "private";
-    if (/حكوم/.test(explicit)) return "gov";
-  }
-  const name = String(u.name || "");
-  if (/معهد|أكاديمية|اكاديمية|أكاديمي|العمالية/.test(name)) return "institute";
-  if (AHLIA_NAMES.some((n) => name.includes(n))) return "ahlia";
-  if (PRIVATE_NAMES.some((n) => name.includes(n))) return "private";
-  return "gov";
-}
-function existingCohorts(u) {
-  return (u.cohorts || []).filter((c) => c.exists !== false);
-}
-function cohortKnown(c) { return !!(c.name || c.known); }
-function cohortHasPhone(c) { return !!(c.phone || c.hasPhone); }
-function uniCompletionKey(u) {
-  const total = uniTotal(u), n = Number(u.knownReps) || 0;
-  if (total > 0 && n >= total) return "complete";
-  return n >= 1 ? "partial" : "none";
-}
-function uniRecordedSizes(u) {
-  return existingCohorts(u).reduce((sum, c) => sum + cohortSizeNumber(c.size), 0);
-}
-const repsFilters = { type: "", year: "", completion: "", role: "", status: "",
-  phone: "", size: "", department: "", priority: "", sort: "" };
-function uniMatchesSearch(u, q) {
-  if (!q) return true;
-  const hay = normalizeSearchText([u.name, u.department, UNI_TYPE_LABELS[uniTypeKey(u)],
-    ...UNI_EXTRA_LABELS.map(([key]) => (u.extra || {})[key] || ""),
-    ...(u.cohorts || []).flatMap((c) => [c.name, c.phone, c.year, c.role, c.size, c.status, c.notes])
-  ].join(" "));
-  return hay.includes(q);
-}
-function uniMatchesFilters(u) {
-  const f = repsFilters, cohorts = existingCohorts(u);
-  if (f.type && uniTypeKey(u) !== f.type) return false;
-  if (f.completion && uniCompletionKey(u) !== f.completion) return false;
-  if (f.department && (u.department || "") !== f.department) return false;
-  if (f.priority && (u.priority || "") !== f.priority) return false;
-  if (f.year) {
-    const [mode, year] = f.year.split(":");
-    if (mode === "known" &&
-        !cohorts.some((c) => c.year === year && cohortKnown(c))) return false;
-    if (mode === "missing" && year &&
-        !cohorts.some((c) => c.year === year && !cohortKnown(c))) return false;
-    if (mode === "missing" && !year &&
-        !cohorts.some((c) => !cohortKnown(c))) return false;
-  }
-  if (f.role && !cohorts.some((c) => (c.role || "").includes(f.role))) return false;
-  if (f.status && !cohorts.some((c) => (c.statusKey || "") === f.status)) return false;
-  if (f.phone === "has" && !cohorts.some(cohortHasPhone)) return false;
-  if (f.phone === "none" && cohorts.some(cohortHasPhone)) return false;
-  if (f.size === "known" && !cohorts.some((c) => cohortSizeNumber(c.size) > 0)) return false;
-  if (f.size === "unknown" && !cohorts.some((c) => !(cohortSizeNumber(c.size) > 0))) return false;
-  const q = normalizeSearchText(($("globalSearch") || {}).value || "");
-  return uniMatchesSearch(u, q);
-}
-function sortedUniversities(list) {
-  const arr = list.slice(), ratio = (u) =>
-    uniTotal(u) ? (Number(u.knownReps) || 0) / uniTotal(u) : 0;
-  if (repsFilters.sort === "name")
-    arr.sort((a, b) => String(a.name).localeCompare(String(b.name), "ar"));
-  else if (repsFilters.sort === "completeDesc") arr.sort((a, b) => ratio(b) - ratio(a));
-  else if (repsFilters.sort === "completeAsc") arr.sort((a, b) => ratio(a) - ratio(b));
-  else if (repsFilters.sort === "sizesDesc")
-    arr.sort((a, b) => uniRecordedSizes(b) - uniRecordedSizes(a));
-  return arr;
-}
-function syncFilterOptions() {
-  const deps = [...new Set(state.universities.map((u) => u.department).filter(Boolean))]
-    .sort((a, b) => a.localeCompare(b, "ar"));
-  const depField = $("filterDepartmentField"), depSel = $("filterDepartment");
-  if (depField && depSel) {
-    depField.hidden = !deps.length;
-    const cur = repsFilters.department;
-    depSel.innerHTML = '<option value="">الكل</option>' +
-      deps.map((d) => `<option value="${esc(d)}">${esc(d)}</option>`).join("");
-    depSel.value = deps.includes(cur) ? cur : "";
-    repsFilters.department = depSel.value;
-  }
-  const priField = $("filterPriorityField");
-  if (priField) priField.hidden =
-    !state.universities.some((u) => u.priority);
-}
-[["filterUniType", "type"], ["filterYear", "year"],
- ["filterCompletion", "completion"], ["filterRole", "role"],
- ["filterStatus", "status"], ["filterPhone", "phone"], ["filterSize", "size"],
- ["filterDepartment", "department"], ["filterPriority", "priority"],
- ["filterSort", "sort"]].forEach(([id, key]) => {
-  const el = $(id);
-  if (el) el.addEventListener("change", () => {
-    repsFilters[key] = el.value;
-    renderUniversities();
-  });
-});
-const clearFiltersBtn = $("clearRepsFiltersBtn");
-if (clearFiltersBtn) clearFiltersBtn.addEventListener("click", () => {
-  Object.keys(repsFilters).forEach((k) => { repsFilters[k] = ""; });
-  ["filterUniType", "filterYear", "filterCompletion", "filterRole", "filterStatus",
-   "filterPhone", "filterSize", "filterDepartment", "filterPriority", "filterSort"]
-    .forEach((id) => { if ($(id)) $(id).value = ""; });
-  renderUniversities();
-});
-
-function renderUniversities() {
-  const grid = $("uniGrid");
-  $("repsCount").textContent = state.universities.length
-    ? `(${state.universities.length} جامعة)` : "";
-  $("repsEmpty").hidden = state.universities.length > 0 || !state.dataLoaded;
-  if (!state.universities.length) {
-    $("uniLegend").hidden = true;
-    grid.innerHTML = state.repsError
-      ? '<p class="empty-note">' + esc(state.repsError) + ' ' +
-        '<button class="btn ghost" type="button" id="repsRetryBtn">إعادة المحاولة</button></p>'
-      : "";
-    const retry = $("repsRetryBtn");
-    if (retry) retry.addEventListener("click", () => loadReps(true));
-    return;
-  }
-  syncUniFormMode();
-  syncFilterOptions();
-  const visibleUnis = sortedUniversities(state.universities.filter(uniMatchesFilters));
-  const countEl = $("repsFilterCount");
-  if (countEl) countEl.textContent =
-    `عرض ${visibleUnis.length} من ${state.universities.length} جامعة`;
-  const uniStatus = (u) => {
-    const total = uniTotal(u);
-    const n = Math.max(0, Math.min(total, Number(u.knownReps) || 0));
-    if (total > 0 && n >= total) return { cls: "uni-complete", label: "مكتملة ✅" };
-    if (n >= 1) {
-      const ratio = total ? n / total : 0;
-      const step = ratio <= 0.34 ? 1 : ratio <= 0.67 ? 2 : 3;
-      return { cls: "uni-partial-" + step, label: "شغالين فيها" };
-    }
-    return { cls: "uni-none", label: "لسه مفيش حد" };
-  };
-  const counts = { complete: 0, partial: 0, none: 0 };
-  state.universities.forEach((u) => {
-    const total = uniTotal(u), n = Number(u.knownReps) || 0;
-    if (total > 0 && n >= total) counts.complete++;
-    else if (n >= 1) counts.partial++;
-    else counts.none++;
-  });
-  const legend = $("uniLegend");
-  legend.hidden = false;
-  legend.innerHTML =
-    `<span class="uni-legend-item uni-complete"><i></i>مكتملة (${counts.complete})</span>` +
-    `<span class="uni-legend-item uni-partial-2"><i></i>شغالين فيها (${counts.partial})</span>` +
-    `<span class="uni-legend-item uni-none"><i></i>لسه مفيش حد (${counts.none})</span>`;
-  if (!visibleUnis.length) {
-    grid.innerHTML = '<p class="empty-note">مفيش جامعات مطابقة للفلاتر والبحث الحاليين. ' +
-      'جرّب تخفف فلتر أو دوس «مسح الفلاتر».</p>';
-    return;
-  }
-  grid.innerHTML = visibleUnis.map((u) => {
-    const st = uniStatus(u);
-    const total = uniTotal(u), known = Number(u.knownReps) || 0;
-    return `
-    <button class="block uni-block ${st.cls}" type="button" data-uni="${esc(u.id || u.name)}"
-      aria-label="${esc(u.name)} — ${st.label} — المناديب المعروفين ${known} من ${total}">
-      <h3>${esc(u.name)} <span class="uni-status-badge">${st.label}</span><span class="uni-type-badge">${UNI_TYPE_LABELS[uniTypeKey(u)]}</span></h3>
-      <div class="sub">
-        المناديب المعروفين: ${known} من ${total}<br>
-        أعداد الدفعات المعروفة: ${u.knownSizes} من ${total}
-        ${u.department ? `<br>القسم: ${esc(u.department)}` : ""}
-        ${u.priority ? `<br>الأولوية ${esc(u.priority)}` : ""}
-        ${!u.department && u.type ? ` — ${esc(u.type)}` : ""}
-        ${u.responsible ? `<br>المسؤول: ${esc(u.responsible)}` : ""}
-      </div>
-      <div class="uni-progress" aria-hidden="true"><i style="transform:scaleX(${total ? (known / total).toFixed(3) : 0})"></i></div>
-      <div class="uni-progress-label">اكتمال المناديب ${known} من ${total}</div>
-    </button>`;
-  }).join("");
-  grid.querySelectorAll("[data-uni]").forEach((btn) =>
-    btn.addEventListener("click", () => openUni(btn.dataset.uni)));
-}
+$("refreshTraineesBtn").addEventListener("click", refreshPlaceholderTabs);
+$("refreshCoordBtn").addEventListener("click", refreshPlaceholderTabs);
+$("refreshCadreBtn").addEventListener("click", refreshPlaceholderTabs);
 
 function focusHeading(id) {
   window.scrollTo({ top: 0, behavior: "auto" });
   const el = $(id);
   if (el) el.focus({ preventScroll: true });
 }
-function openUni(key) {
-  const uni = findUni(key);
-  if (!uni) return;
-  state.currentUni = uni.name;
-  state.currentUniId = uni.id || null;
-  state.currentYear = null;
-  renderUniDetail(uni);
-  navPush({ ed: "dash", view: "app", tab: "reps", layer: "uni", uni: uni.id || uni.name });
-  focusHeading("uniTitle");
-}
-function renderUniDetail(uni) {
-  $("repsHome").hidden = true;
-  $("repDetail").hidden = true;
-  $("uniDetail").hidden = false;
-  $("uniTitle").textContent = uni.name;
-  syncUniFormMode();
-  $("uniMeta").textContent =
-    [uni.department ? "القسم: " + uni.department : "",
-     uni.priority ? "الأولوية " + uni.priority : "",
-     !uni.department ? uni.type : "",
-     uni.responsible ? "المسؤول: " + uni.responsible : "",
-     `المناديب المعروفين ${uni.knownReps} من ${uniTotal(uni)}`].filter(Boolean).join(" — ");
-  $("editUniName").value = uni.name;
-  $("editUniPriority").value = uni.priority || "";
-  $("editUniType").value = uni.type || "";
-  $("editUniResponsible").value = uni.responsible || "";
-  if ($("editUniDepartment")) $("editUniDepartment").value = uni.department || "";
-  const extraBox = $("editUniExtraFields");
-  if (extraBox) {
-    extraBox.innerHTML = isOriginalSource() ? UNI_EXTRA_LABELS.map(([key, label]) => `
-      <label class="field"><span>${esc(label)}</span>
-        <input type="text" data-extra="${key}" value="${esc((uni.extra || {})[key] || "")}"></label>`).join("") : "";
-  }
-  const extraCard = $("uniExtraCard");
-  if (extraCard) {
-    const hasExtra = isOriginalSource() && uni.extra &&
-      UNI_EXTRA_LABELS.some(([key]) => uni.extra[key]);
-    extraCard.hidden = !isOriginalSource();
-    $("uniExtraBody").hidden = true;
-    $("toggleUniExtra").textContent = "إظهار باقي البيانات";
-    $("toggleUniExtra").setAttribute("aria-expanded", "false");
-    $("uniExtraBody").innerHTML = hasExtra
-      ? '<dl class="kv">' + UNI_EXTRA_LABELS
-          .filter(([key]) => uni.extra[key])
-          .map(([key, label]) => `<dt>${esc(label)}</dt><dd>${esc(uni.extra[key])}</dd>`)
-          .join("") + "</dl>"
-      : '<p class="hint">مفيش بيانات إضافية مسجلة للجامعة دي في الشيت.</p>';
-  }
-  $("cohortGrid").innerHTML = uni.cohorts.map((c) => `
-    <button class="block" type="button" data-year="${esc(c.year)}">
-      <h3 class="cohort-head"><span>دفعة ${esc(c.year)} كهرباء</span>
-        <span class="size-badge">${c.size ? esc(c.size) + " طالب" : "العدد غير معروف"}</span>
-        ${c.role ? `<span class="role-badge">${esc(c.role)}</span>` : ""}
-        ${c.status ? `<span class="status-badge status-${esc(c.statusKey || "")}">${esc(c.status)}</span>` : ""}
-      </h3>
-      <div class="sub">${c.exists === false ? '<span class="unknown">الدفعة مش موجودة في الجامعة دي</span>'
-        : !state.dataLoaded ? '<span class="unknown">تفاصيل المندوب لسه بتوصل</span>'
-        : c.name ? esc(c.name) : '<span class="unknown">المندوب غير معروف</span>'}
-        ${c.phone ? "<br>في رقم فون مسجل" : ""}
-        ${c.link ? "<br>في لينك جروب دفعة" : ""}
-      </div>
-    </button>`).join("");
-  $("cohortGrid").querySelectorAll("[data-year]").forEach((btn) =>
-    btn.addEventListener("click", () => {
-      state.currentYear = btn.dataset.year;
-      renderRepDetail(uni, state.currentYear);
-      if (state.dataLoaded) navPush({ ed: "dash", view: "app", tab: "reps",
-        layer: "rep", uni: uni.id || uni.name, year: state.currentYear });
-    }));
-}
-$("toggleUniExtra").addEventListener("click", () => {
-  const body = $("uniExtraBody");
-  body.hidden = !body.hidden;
-  $("toggleUniExtra").setAttribute("aria-expanded", body.hidden ? "false" : "true");
-  $("toggleUniExtra").textContent = body.hidden ? "إظهار باقي البيانات" : "إخفاء باقي البيانات";
-});
-$("uniBackBtn").addEventListener("click", () => {
-  navBackOr(() => {
-    resetRepsHome();
-    window.scrollTo({ top: 0, behavior: "auto" });
-  }, ["uni"]);
-});
-$("repBackBtn").addEventListener("click", () => {
-  navBackOr(() => {
-    state.currentYear = null;
-    const uni = findUni(state.currentUniId || state.currentUni);
-    if (uni) { renderUniDetail(uni); focusHeading("uniTitle"); }
-  }, ["rep"]);
-});
-
 function phoneNumbers(phone) {
   return String(phone || "").split(/[\n,;]+/).map((p) => p.trim()).filter(Boolean);
 }
@@ -1299,229 +914,11 @@ function waNumber(phone) {
   return digits;
 }
 
-function renderRepDetail(uni, year, moveFocus = true) {
-  if (!state.dataLoaded) return; /* ملخص محفوظ بس، التفاصيل لسه بتوصل */
-  const c = uni.cohorts.find((x) => x.year === year);
-  if (!c) return;
-  $("repsHome").hidden = true;
-  $("uniDetail").hidden = true;
-  $("repDetail").hidden = false;
-  $("repCrumbs").innerHTML =
-    `المناديب ← ${esc(uni.name)} ← <b>دفعة ${esc(year)} كهرباء</b>`;
-  $("repTitle").textContent = c.name || "المندوب غير معروف";
-  const phones = phoneNumbers(c.phone);
-  $("repContact").innerHTML = `
-    ${phones.length ? "" : '<p class="hint">مفيش رقم فون مسجل للدفعة دي.</p>'}
-    <dl class="kv">
-      <dt>الجامعة</dt><dd>${esc(uni.name)}</dd>
-      <dt>الدفعة</dt><dd>${esc(year)} كهرباء</dd>
-      <dt>عدد الدفعة</dt><dd>${c.size ? esc(c.size) + " طالب" : "غير معروف"}</dd>
-      ${c.role ? `<dt>الصفة</dt><dd>${esc(c.role)}</dd>` : ""}
-      ${c.status ? `<dt>الحالة</dt><dd>${esc(c.status)}</dd>` : ""}
-      ${c.link ? `<dt>لينك الجروب</dt><dd><a href="${esc(c.link)}">فتح جروب الدفعة</a></dd>` : ""}
-      ${(c.notes || (uni.extra && uni.extra.notes)) ? `<dt>ملاحظات</dt><dd>${esc(c.notes || uni.extra.notes)}</dd>` : ""}
-    </dl>`;
-  $("repActions").innerHTML = phones.map((p) => `
-    <div class="phone-actions">
-      <div class="phone-line">${esc(p)}</div>
-      <div class="contact-actions">
-        <a class="btn primary" href="https://wa.me/${waNumber(p)}" aria-label="واتساب ${esc(p)}">واتساب</a>
-        <a class="btn" href="tel:${esc(p.replace(/\s/g, ""))}" aria-label="اتصال بـ ${esc(p)}">اتصال</a>
-        <button class="btn ghost" type="button" data-copy="${esc(p)}" aria-label="نسخ رقم ${esc(p)}">نسخ الرقم</button>
-      </div>
-    </div>`).join("");
-  $("repActions").querySelectorAll("[data-copy]").forEach((btn) =>
-    btn.addEventListener("click", async () => {
-      try {
-        await navigator.clipboard.writeText(btn.dataset.copy);
-        showOk("اتنسخ الرقم ✅");
-      } catch (e) {
-        showError("المتصفح منع النسخ. انسخه يدوي: " + btn.dataset.copy);
-      }
-    }));
-
-  $("repName").value = c.name || "";
-  const roleSel = $("repRole");
-  if (c.role && ![...roleSel.options].some((o) => o.value === c.role)) {
-    const opt = document.createElement("option");
-    opt.textContent = c.role; opt.value = c.role;
-    roleSel.appendChild(opt);
-  }
-  roleSel.value = c.role || "";
-  const linkField = $("repLink").closest("label");
-  if (linkField) linkField.hidden = isOriginalSource();
-  $("repPhone").value = c.phone || "";
-  $("repSize").value = c.size || "";
-  $("repLink").value = c.link || "";
-  $("repNotes").value = c.notes || (uni.extra && uni.extra.notes) || "";
-  $("deleteRepBtn").hidden = !c.name;
-  $("deleteRepBox").hidden = true;
-  $("deleteRepConfirm").value = "";
-  if (c.name) {
-    $("deleteRepLabel").textContent =
-      `للحذف اكتب اسم المندوب بالظبط: «${c.name}»`;
-  }
-  $("deleteRepConfirmBtn").disabled = true;
-  if (moveFocus) focusHeading("repTitle");
-}
-
-/* إضافة جامعة */
-$("toggleAddUni").addEventListener("click", () => {
-  const form = $("addUniForm");
-  form.hidden = !form.hidden;
-  $("toggleAddUni").setAttribute("aria-expanded", form.hidden ? "false" : "true");
-  if (!form.hidden) $("newUniName").focus();
-  $("toggleAddUni").textContent = form.hidden ? "إظهار إضافة جامعة" : "إخفاء إضافة جامعة";
-});
-$("addUniForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  try {
-    const data = await api("dashAddUniversity", {
-      name: $("newUniName").value.trim(),
-      priority: $("newUniPriority").value,
-      type: $("newUniType").value,
-      responsible: $("newUniResponsible").value.trim(),
-      department: $("newUniDepartment") ? $("newUniDepartment").value.trim() : "",
-    });
-    $("addUniForm").reset();
-    $("addUniForm").hidden = true;
-    $("toggleAddUni").textContent = "إظهار إضافة جامعة";
-    applyDashData(data);
-    showOk("اتضافت الجامعة في الشيت ✅");
-  } catch (err) { showError(err.message); }
-});
-
-/* تعديل جامعة */
-$("toggleEditUni").addEventListener("click", () => {
-  const form = $("editUniForm");
-  form.hidden = !form.hidden;
-  $("toggleEditUni").setAttribute("aria-expanded", form.hidden ? "false" : "true");
-  if (!form.hidden) $("editUniName").focus();
-  $("toggleEditUni").textContent = form.hidden ? "إظهار تعديل الجامعة" : "إخفاء تعديل الجامعة";
-});
-$("editUniForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  try {
-    const extra = {};
-    document.querySelectorAll("#editUniExtraFields [data-extra]").forEach((el) => {
-      extra[el.dataset.extra] = el.value.trim();
-    });
-    const data = await api("dashUniversitySave", {
-      oldName: state.currentUni,
-      universityId: state.currentUniId || "",
-      name: $("editUniName").value.trim(),
-      priority: $("editUniPriority").value,
-      type: $("editUniType").value,
-      responsible: $("editUniResponsible").value.trim(),
-      department: $("editUniDepartment") ? $("editUniDepartment").value.trim() : "",
-      extra,
-    });
-    state.currentUni = $("editUniName").value.trim();
-    $("editUniForm").hidden = true;
-    $("toggleEditUni").textContent = "إظهار تعديل الجامعة";
-    applyDashData(data);
-    showOk("اتحفظ تعديل الجامعة في الشيت ✅");
-  } catch (err) { showError(err.message); }
-});
-
-/* تعديل وحذف مندوب */
-$("toggleEditRep").addEventListener("click", () => {
-  const form = $("editRepForm");
-  form.hidden = !form.hidden;
-  $("toggleEditRep").setAttribute("aria-expanded", form.hidden ? "false" : "true");
-  if (!form.hidden) $("repName").focus();
-  $("toggleEditRep").textContent = form.hidden ? "إظهار التعديل" : "إخفاء التعديل";
-});
-$("editRepForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  try {
-    const data = await api("dashRepSave", {
-      university: state.currentUni,
-      universityId: state.currentUniId || "",
-      year: state.currentYear,
-      name: $("repName").value.trim(),
-      role: $("repRole").value,
-      phone: $("repPhone").value.trim(),
-      size: $("repSize").value.trim(),
-      link: $("repLink").value.trim(),
-      notes: $("repNotes").value.trim(),
-    });
-    applyDashData(data);
-    showOk("اتحفظ المندوب في الشيت واتأكدت القراءة ✅");
-  } catch (err) { showError(err.message); }
-});
-$("deleteRepBtn").addEventListener("click", () => {
-  $("deleteRepBox").hidden = false;
-  $("deleteRepConfirm").focus();
-});
-$("deleteRepConfirm").addEventListener("input", () => {
-  const uni = findUni(state.currentUniId || state.currentUni);
-  const c = uni && uni.cohorts.find((x) => x.year === state.currentYear);
-  $("deleteRepConfirmBtn").disabled =
-    !c || $("deleteRepConfirm").value.trim() !== (c.name || "");
-});
-$("deleteRepCancelBtn").addEventListener("click", () => {
-  $("deleteRepBox").hidden = true;
-  $("deleteRepConfirm").value = "";
-  $("deleteRepConfirmBtn").disabled = true;
-  $("deleteRepBtn").focus();
-});
-$("deleteRepConfirmBtn").addEventListener("click", async () => {
-  try {
-    const data = await api("dashRepDelete", {
-      university: state.currentUni,
-      universityId: state.currentUniId || "",
-      year: state.currentYear,
-      confirmName: $("deleteRepConfirm").value.trim(),
-    });
-    applyDashData(data);
-    showOk("اتحذف المندوب وبيانات تواصله من الشيت، وعدد الدفعة فضل زي ما هو ✅");
-  } catch (err) { showError(err.message); }
-});
-
-
 /* ---------- مؤشرات سريعة ---------- */
-function cohortSizeNumber(size) {
-  const western = String(size || "")
-    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
-    .replace(/[,،\s]/g, "");
-  const match = western.match(/\d+/);
-  if (!match) return 0;
-  const n = Number(match[0]);
-  return n >= 1 && n <= 5000 ? n : 0; // "220 / 217" = 220؛ رقم شبه تليفون بيترفض
-}
-function renderKpis(status) {
+function renderKpis() {
   const set = (id, value) => { const el = $(id); if (el) el.textContent = value; };
-  if (!state.dataLoaded && !state.cachedSummary) {
-    const note = status === "error" ? "شوف رسالة الخطأ فوق" : "";
-    set("kpiUniversities", "—");
-    set("kpiReps", "—");
-    set("kpiSizes", "—");
-    set("kpiGroups", "—");
-    if (!state.teamLoaded && state.teamSummary) {
-      set("kpiTeam", String(state.teamSummary.total));
-      set("kpiTeamSub", "متقدم من " +
-        Object.keys(state.teamSummary.groups || {}).length + " جروب سابق");
-    } else if (!state.teamLoaded) { set("kpiTeam", "—"); set("kpiTeamSub", note); }
-    set("kpiUniversitiesSub", note);
-    set("kpiRepsSub", note);
-    set("kpiSizesSub", note);
-    set("kpiStaff", "شيت الكوردينتور/الكوادر: " + note);
-    return;
-  }
-  set("kpiUniversitiesSub", "جامعة ومعهد");
-  set("kpiRepsSub", "من خانات الدفعات");
-  set("kpiSizesSub", "مجموع الأعداد المعروفة بس");
-  const totalCohorts = state.universities.reduce((sum, u) => sum + uniTotal(u), 0);
-  const knownReps = state.universities.reduce(
-    (sum, u) => sum + (Number(u.knownReps) || 0), 0);
-  const recordedSizes = state.universities.reduce((sum, u) =>
-    sum + (u.cohorts || []).reduce((s2, c) => s2 + cohortSizeNumber(c.size), 0), 0);
   const linkedGroups = LETTERS.filter(
     (letter) => !!((state.links.trainees || {})[letter])).length;
-  set("kpiUniversities", String(state.universities.length));
-  set("kpiReps", knownReps + " من " + totalCohorts);
-  set("kpiSizes", recordedSizes.toLocaleString("en-US"));
   set("kpiGroups", linkedGroups + " من 26");
   set("kpiStaff", "شيت الكوردينتور/الكوادر: " +
     (state.links.staff ? "مربوط" : "لسه ما اتوصلش"));
@@ -1533,6 +930,9 @@ function renderKpis(status) {
     set("kpiTeam", String(state.teamSummary.total));
     set("kpiTeamSub", "متقدم من " +
       Object.keys(state.teamSummary.groups || {}).length + " جروب سابق");
+  } else {
+    set("kpiTeam", "—");
+    set("kpiTeamSub", state.teamError ? "شوف رسالة الخطأ فوق" : "جاري التحميل من الخادم…");
   }
 }
 
@@ -1554,7 +954,6 @@ function normalizeSearchText(value) {
 /* ---------- البحث العام ---------- */
 function clearSearch() {
   $("globalSearch").value = "";
-  renderUniversities();
   $("clearSearchBtn").hidden = true;
   $("searchResults").hidden = true;
   $("searchResults").innerHTML = "";
@@ -1567,31 +966,12 @@ $("globalSearch").addEventListener("keydown", (e) => {
   if (e.key === "Escape") clearSearch();
 });
 $("globalSearch").addEventListener("input", () => {
-  renderUniversities();
   const raw = $("globalSearch").value;
   const q = normalizeSearchText(raw);
   const box = $("searchResults");
   $("clearSearchBtn").hidden = !raw;
   if (!q) { box.hidden = true; box.innerHTML = ""; return; }
   const hits = [];
-  state.universities.forEach((u) => {
-    const uniHay = normalizeSearchText([u.name, u.department,
-      ...UNI_EXTRA_LABELS.map(([key]) => (u.extra || {})[key] || "")].join(" "));
-    if (uniHay.includes(q)) {
-      hits.push({ title: u.name,
-        sub: `جامعة — المناديب المعروفين ${u.knownReps} من ${uniTotal(u)}`,
-        uni: u.id || u.name, year: null });
-    }
-    u.cohorts.forEach((c) => {
-      const hay = normalizeSearchText(
-        [c.name, c.phone, u.name, c.year, c.role, c.size, c.status, c.notes].join(" "));
-      if ((c.name || c.phone) && hay.includes(q)) {
-        hits.push({ title: c.name || "المندوب غير معروف",
-          sub: `${u.name} — دفعة ${c.year} كهرباء${c.size ? " — العدد " + c.size : ""}`,
-          uni: u.id || u.name, year: c.year });
-      }
-    });
-  });
   state.team.forEach((person) => {
     const hay = normalizeSearchText([person.name, person.phone, person.email,
       person.university, person.group, "Group " + person.group, person.gradYear,
@@ -1624,15 +1004,6 @@ $("globalSearch").addEventListener("input", () => {
       clearSearch();
       if (hit.teamRow) { setTab("team", { nav: "none" }); openTeamPerson(hit.teamRow); return; }
       if (hit.group) { setTab("trainees", { nav: "none" }); openTraineeGroup(hit.group); return; }
-      setTab("reps", { nav: "none" });
-      const uni = findUni(hit.uni);
-      if (!uni) return;
-      if (hit.year) {
-        state.currentUni = uni.name; state.currentUniId = uni.id || null;
-        state.currentYear = hit.year; renderRepDetail(uni, hit.year);
-        if (state.dataLoaded) navPush({ ed: "dash", view: "app", tab: "reps",
-          layer: "rep", uni: uni.id || uni.name, year: hit.year });
-      } else openUni(hit.uni);
     }));
 });
 
@@ -1709,8 +1080,10 @@ async function saveLink(payload, okText) {
   try {
     const data = await api("dashSetLink", payload);
     if (data.links) state.links = data.links;
+    saveSummary();
     renderGroupBlocks();
     syncLinkInputs();
+    renderKpis();
     showOk(okText);
   } catch (err) { showError(err.message); }
 }
@@ -1748,8 +1121,10 @@ const TEAM_FIELDS = [
   ["qualifications", "المؤهلات الشخصية", "textarea"],
 ];
 async function loadTeam(manual = false) {
+  if (state.teamLoading && !manual) return;
   if (manual) showError("");
   if (!state.teamLoaded) renderTeamGroups();
+  state.teamLoading = true;
   try {
     const data = await api("dashTeam", {}, { show: manual });
     state.teamError = "";
@@ -1765,8 +1140,9 @@ async function loadTeam(manual = false) {
         e.code !== "unknown_action") return;
     state.teamError = dataErrorMessage(e, "Eduneers Team");
     renderTeamGroups(state.teamError);
+    renderKpis();
     showError(state.teamError, () => loadTeam(true));
-  }
+  } finally { state.teamLoading = false; }
 }
 $("refreshTeamBtn").addEventListener("click", () => loadTeam(true));
 function applyTeamData(data) {
