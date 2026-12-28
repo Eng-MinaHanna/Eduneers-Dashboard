@@ -42,17 +42,27 @@ h2{font-size:20px;margin:26px 2px 12px}
 .warn{border:1px solid var(--amber);border-radius:16px;padding:14px 16px;margin:0 0 16px;font-weight:700;background:var(--panel)}
 .warn b{color:var(--amber)}
 .badge{display:inline-block;padding:3px 12px;border-radius:999px;font-size:12.5px;font-weight:800;margin:2px 0 8px;border:1px solid var(--line);background:var(--panel2);color:var(--muted)}
-.badge.owner{border-color:#f43f5e;color:#f43f5e}
-.badge.admin{border-color:var(--amber);color:var(--amber)}
-.badge.users{border-color:#0891b2;color:#0891b2}
-.badge.legacy{border-color:#f43f5e;color:#f43f5e}
+.badge.owner{border-color:#be123c;color:#be123c}
+.badge.admin{border-color:#92400e;color:#92400e}
+.badge.users{border-color:#0369a1;color:#0369a1}
+.badge.legacy{border-color:#be123c;color:#be123c}
 .card.owner,.card.legacy{opacity:.92}
 @media(max-width:640px){input{min-width:0}select{min-width:0}.topbar{padding:12px 14px}.grid{grid-template-columns:1fr}main{padding:16px 14px 48px}h1{font-size:22px}.sub{display:none}select{flex:1}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Contrast audit 2026-12-28: badges were 3.3:1 in light / 4.1:1 in dark; per-theme badge + title-gradient stops, placeholder/options pinned. */
+html[data-theme=dark] .badge.owner,html[data-theme=dark] .badge.legacy{border-color:#fda4af;color:#fda4af}
+html[data-theme=dark] .badge.users{border-color:#7dd3fc;color:#7dd3fc}
+html[data-theme=dark] .badge.admin{border-color:#ffb020;color:#ffb020}
+html[data-theme=light] h1{background-image:linear-gradient(90deg,#b45309,#0369a1,#6d28d9)}
+html[data-theme=dark] h1{background-image:linear-gradient(90deg,#ffb020,#4cc3ff,#c4b5fd)}
+html[data-theme=light] .topbar{background:rgba(255,255,255,.96);color:#1c2333}
+html[data-theme=dark] .topbar{background:rgba(15,22,34,.97);color:#e9eff5}
+input::placeholder{color:var(--muted);opacity:1}
+select option{background:var(--panel);color:var(--text)}
 </style>
 </head>
 <body>
-<header class="topbar"><div class="logo">⚡</div><div><h1>منصة Eduneers</h1><p class="sub">كل المنصات والأدوات في مكان واحد · v4</p></div>
+<header class="topbar"><div class="logo">⚡</div><div><h1>منصة Eduneers</h1><p class="sub">كل المنصات والأدوات في مكان واحد · v5</p></div>
 <button class="theme" id="theme" aria-label="تبديل المظهر">🌙</button></header>
 <main>
 <p class="warn">🔒 <b>الصفحة دي تجميع داخلي للمالك — ما تبعتهاش للكوادر أو الكوردينتور.</b>
