@@ -140,7 +140,7 @@ const TAB_KEY = "eduneers_dashboard_tab";
 /* مفاتيح الثيم بتاعة باقي مواقع Eduneers على نفس الدومين:
    المالك eduneers_owner_theme والدرجات gk-theme، فالاختيار هنا
    يمشي هناك والعكس. الافتراضي الغامق. */
-const THEME_KEYS = ["eduneers_owner_theme", "gk-theme", "eduneers_dashboard_theme"];
+const THEME_KEYS = ["eduneers_theme", "eduneers_owner_theme", "gk-theme", "eduneers_dashboard_theme", "eduneers-theme"];
 function currentTheme() {
   return document.documentElement.dataset.theme === "light" ? "light" : "dark";
 }
