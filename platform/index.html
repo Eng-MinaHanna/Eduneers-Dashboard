@@ -39,17 +39,29 @@ h2{font-size:20px;margin:26px 2px 12px}
 .btn.primary:hover:after{transform:translateX(-120%);transition:transform .6s}
 .btn.ghost{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
 .empty{display:none;text-align:center;color:var(--muted);font-weight:700;padding:40px}
+.warn{border:1px solid var(--amber);border-radius:16px;padding:14px 16px;margin:0 0 16px;font-weight:700;background:var(--panel)}
+.warn b{color:var(--amber)}
+.badge{display:inline-block;padding:3px 12px;border-radius:999px;font-size:12.5px;font-weight:800;margin:2px 0 8px;border:1px solid var(--line);background:var(--panel2);color:var(--muted)}
+.badge.owner{border-color:#f43f5e;color:#f43f5e}
+.badge.admin{border-color:var(--amber);color:var(--amber)}
+.badge.users{border-color:#0891b2;color:#0891b2}
+.badge.legacy{border-color:#f43f5e;color:#f43f5e}
+.card.owner,.card.legacy{opacity:.92}
 @media(max-width:640px){.grid{grid-template-columns:1fr}main{padding:16px 14px 48px}h1{font-size:22px}.sub{display:none}select{flex:1}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<header class="topbar"><div class="logo">⚡</div><div><h1>منصة Eduneers</h1><p class="sub">كل المنصات والأدوات في مكان واحد · v2</p></div>
+<header class="topbar"><div class="logo">⚡</div><div><h1>منصة Eduneers</h1><p class="sub">كل المنصات والأدوات في مكان واحد · v3</p></div>
 <button class="theme" id="theme" aria-label="تبديل المظهر">🌙</button></header>
 <main>
+<p class="warn">🔒 <b>الصفحة دي تجميع داخلي للمالك — ما تبعتهاش للكوادر أو الكوردينتور.</b>
+ابعت لكل دور رابطه بس: الكادر ← الحضور، الكوردينتور ← الدرجات + الحضور (GitHub، عشان تسجيل الدخول مشترك).
+الكروت المكتوب عليها «للمالك فقط» أو «للإدارة فقط» ما تتبعتش لحد من الكوادر/الكوردينتور.</p>
 <div class="controls">
 <input id="q" type="search" placeholder="ابحث عن منصة أو أداة…" aria-label="بحث">
 <select id="cat" aria-label="التصنيف"><option value="">كل التصنيفات</option><option>إدارة</option><option>درجات وحضور</option><option>أدوات</option></select>
+<select id="aud" aria-label="لمين"><option value="">كل الأدوار</option><option value="owner">للمالك فقط</option><option value="admin">للإدارة فقط</option><option value="users">للكوردينتور والكوادر</option><option value="legacy">قديم — ما يتبعتش</option></select>
 </div>
 <p class="count" id="count"></p>
 <div id="sections"></div>
@@ -57,28 +69,34 @@ h2{font-size:20px;margin:26px 2px 12px}
 </main>
 <script>
 var ITEMS=[
-{cat:'إدارة',icon:'📊',name:'داش بورد Eduneers',desc:'لوحة المالك: فريق Eduneers والمؤشرات والمتابعة.',gh:'https://eng-minahanna.github.io/Eduneers-Dashboard/',vc:'https://eduneers-dashboard.vercel.app'},
-{cat:'إدارة',icon:'⚛️',name:'الداش بورد React',desc:'نسخة React التجريبية بحركة أدفنسد.',gh:'https://eng-minahanna.github.io/Eduneers-Dashboard/react/',vc:'https://eduneers-dashboard-react.vercel.app'},
-{cat:'إدارة',icon:'👑',name:'داش بورد المالك',desc:'إدارة المستخدمين والأدوار وسجل المراجعة.',gh:'https://eng-minahanna.github.io/Eduneers-Owner/',vc:'https://eduneers-owner.vercel.app'},
-{cat:'إدارة',icon:'🗂️',name:'Team Manager',desc:'مهام ومسؤوليات وأهداف فريق الإدارة.',gh:'https://eng-minahanna.github.io/Team-Manager-Responsibilities/',vc:'https://team-manager-responsibilities.vercel.app'},
-{cat:'درجات وحضور',icon:'🎯',name:'الدرجات',desc:'درجات الطلاب والمتميزين والشهادات.',gh:'https://eng-minahanna.github.io/Eduneers-Grades/',vc:'https://eduneers-grades.vercel.app'},
-{cat:'درجات وحضور',icon:'✅',name:'الحضور',desc:'تسجيل حضور المحاضرات والمتابعة.',gh:'https://eng-minahanna.github.io/Eduneers-Attendance/',vc:'https://eduneers-attendance.vercel.app'},
-{cat:'درجات وحضور',icon:'🕘',name:'نظام الحضور V1',desc:'النسخة الأولى المحدثة من نظام الحضور.',gh:'https://eng-minahanna.github.io/Eduneers-attendance-system-V1/',vc:'https://eduneers-attendance-system-v1.vercel.app'},
-{cat:'أدوات',icon:'🧮',name:'Eduneers Tools',desc:'حاسبات التصميم الكهربائي وتعلم وتذكر.',gh:'https://eng-minahanna.github.io/Eduneers-Tools/',vc:'https://eduneers-tools.vercel.app'},
-{cat:'أدوات',icon:'🔑',name:'مانجر التفعيلات',desc:'إدارة تفعيلات Eduneers Tools وإلغائها.',gh:'https://eng-minahanna.github.io/Eduneers-Tools/manager/',vc:'https://eduneers-tools.vercel.app/manager/'},
-{cat:'أدوات',icon:'🎨',name:'مانجر Bootstrap',desc:'نسخة جانبية من المانجر بثيم Soft UI.',gh:'https://eng-minahanna.github.io/Eduneers-Tools/manager-bootstrap/',vc:'https://eduneers-tools.vercel.app/manager-bootstrap/'}
+{cat:'إدارة',icon:'📊',name:'داش بورد Eduneers',aud:'owner',audLabel:'🔒 للمالك فقط — ما يتبعتش',desc:'لوحة المالك: فريق Eduneers والمؤشرات والمتابعة.',gh:'https://eng-minahanna.github.io/Eduneers-Dashboard/',vc:'https://eduneers-dashboard.vercel.app'},
+{cat:'إدارة',icon:'⚛️',name:'الداش بورد React',aud:'owner',audLabel:'🔒 للمالك فقط — ما يتبعتش',desc:'نسخة React التجريبية بحركة أدفنسد.',gh:'https://eng-minahanna.github.io/Eduneers-Dashboard/react/',vc:'https://eduneers-dashboard-react.vercel.app'},
+{cat:'إدارة',icon:'👑',name:'داش بورد المالك',aud:'admin',audLabel:'👑 للإدارة فقط — ما يتبعتش للكوادر/الكوردينتور',desc:'إدارة المستخدمين والأدوار وسجل المراجعة.',gh:'https://eng-minahanna.github.io/Eduneers-Owner/',vc:'https://eduneers-owner.vercel.app'},
+{cat:'إدارة',icon:'🗂️',name:'Team Manager',aud:'owner',audLabel:'🔒 للمالك فقط — ما يتبعتش',desc:'مهام ومسؤوليات وأهداف فريق الإدارة.',gh:'https://eng-minahanna.github.io/Team-Manager-Responsibilities/',vc:'https://team-manager-responsibilities.vercel.app'},
+{cat:'درجات وحضور',icon:'🎯',name:'الدرجات',aud:'users',audLabel:'🎯 للكوردينتور والإدارة',desc:'درجات الطلاب والمتميزين والشهادات.',gh:'https://eng-minahanna.github.io/Eduneers-Grades/',vc:'https://eduneers-grades.vercel.app'},
+{cat:'درجات وحضور',icon:'✅',name:'الحضور',aud:'users',audLabel:'✅ للكوادر والكوردينتور والإدارة',desc:'تسجيل حضور المحاضرات والمتابعة.',gh:'https://eng-minahanna.github.io/Eduneers-Attendance/',vc:'https://eduneers-attendance.vercel.app'},
+{cat:'درجات وحضور',icon:'🕘',name:'نظام الحضور V1',aud:'legacy',audLabel:'🕘 نسخة قديمة داخلية — ما تتبعتش',desc:'النسخة الأولى المحدثة من نظام الحضور.',gh:'https://eng-minahanna.github.io/Eduneers-attendance-system-V1/',vc:'https://eduneers-attendance-system-v1.vercel.app'},
+{cat:'أدوات',icon:'🧮',name:'Eduneers Tools',aud:'users',audLabel:'🧮 بتفعيل من المالك بس',desc:'حاسبات التصميم الكهربائي وتعلم وتذكر.',gh:'https://eng-minahanna.github.io/Eduneers-Tools/',vc:'https://eduneers-tools.vercel.app'},
+{cat:'أدوات',icon:'🔑',name:'مانجر التفعيلات',aud:'owner',audLabel:'🔒 للمالك فقط — ما يتبعتش أبداً',desc:'إدارة تفعيلات Eduneers Tools وإلغائها.',gh:'https://eng-minahanna.github.io/Eduneers-Tools/manager/',vc:'https://eduneers-tools.vercel.app/manager/'},
+{cat:'أدوات',icon:'🎨',name:'مانجر Bootstrap',aud:'owner',audLabel:'🔒 للمالك فقط — ما يتبعتش أبداً',desc:'نسخة جانبية من المانجر بثيم Soft UI.',gh:'https://eng-minahanna.github.io/Eduneers-Tools/manager-bootstrap/',vc:'https://eduneers-tools.vercel.app/manager-bootstrap/'}
 ];
-var q=document.getElementById('q'),cat=document.getElementById('cat'),sections=document.getElementById('sections'),count=document.getElementById('count'),empty=document.getElementById('empty');
+var q=document.getElementById('q'),cat=document.getElementById('cat'),aud=document.getElementById('aud'),sections=document.getElementById('sections'),count=document.getElementById('count'),empty=document.getElementById('empty');
+/* الزرار الأساسي دايماً على نفس الاستضافة: على GitHub الجلسة مشتركة بين
+   الدرجات/الحضور/المالك، وعلى Vercel كل دومين جلسة لوحده — فما ننقلش
+   المستخدم بين الاستضافتين من غير ما ياخد باله. */
+var onVercel=/\.vercel\.app$/.test(location.hostname);
 function norm(s){return s.toLowerCase().replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/[إأآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي')}
 function render(){
- var query=norm(q.value.trim()),c=cat.value,shown=0,html='';
+ var query=norm(q.value.trim()),c=cat.value,a=aud.value,shown=0,html='';
  ['إدارة','درجات وحضور','أدوات'].forEach(function(section){
   if(c&&c!==section)return;
-  var cards=ITEMS.filter(function(i){return i.cat===section&&(!query||norm(i.name+' '+i.desc).indexOf(query)>-1)});
+  var cards=ITEMS.filter(function(i){return i.cat===section&&(!a||i.aud===a)&&(!query||norm(i.name+' '+i.desc+' '+i.audLabel).indexOf(query)>-1)});
   if(!cards.length)return;
   shown+=cards.length;
   html+='<h2>'+section+'</h2><div class="grid">'+cards.map(function(i){
-   return '<article class="card"><div class="icon">'+i.icon+'</div><h3>'+i.name+'</h3><p>'+i.desc+'</p><div class="links"><a class="btn primary" href="'+i.gh+'">فتح GitHub</a><a class="btn ghost" href="'+i.vc+'">فتح Vercel</a></div></article>';
+   var primary=onVercel?'<a class="btn primary" href="'+i.vc+'">فتح Vercel</a><a class="btn ghost" href="'+i.gh+'">GitHub</a>'
+                       :'<a class="btn primary" href="'+i.gh+'">فتح GitHub</a><a class="btn ghost" href="'+i.vc+'">Vercel</a>';
+   return '<article class="card '+i.aud+'"><div class="icon">'+i.icon+'</div><h3>'+i.name+'</h3><span class="badge '+i.aud+'">'+i.audLabel+'</span><p>'+i.desc+'</p><div class="links">'+primary+'</div></article>';
   }).join('')+'</div>';
  });
  sections.innerHTML=html;empty.style.display=shown?'none':'block';
@@ -86,12 +104,12 @@ function render(){
 }
 var pushed=false;
 function stateChanged(){
- if((q.value||cat.value)&&!pushed){history.pushState({hubFilter:1},'');pushed=true}
- else if(!q.value&&!cat.value&&pushed){pushed=false;history.back();return}
+ if((q.value||cat.value||aud.value)&&!pushed){history.pushState({hubFilter:1},'');pushed=true}
+ else if(!q.value&&!cat.value&&!aud.value&&pushed){pushed=false;history.back();return}
  render();
 }
-q.addEventListener('input',stateChanged);cat.addEventListener('change',stateChanged);
-window.addEventListener('popstate',function(){if(pushed){pushed=false;q.value='';cat.value='';render()}});
+q.addEventListener('input',stateChanged);cat.addEventListener('change',stateChanged);aud.addEventListener('change',stateChanged);
+window.addEventListener('popstate',function(){if(pushed){pushed=false;q.value='';cat.value='';aud.value='';render()}});
 var themeBtn=document.getElementById('theme');
 function syncTheme(){themeBtn.textContent=document.documentElement.dataset.theme==='dark'?'☀️':'🌙'}
 themeBtn.onclick=function(){var t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;document.documentElement.style.background=t==='light'?'#f4f6fb':'#0c1118';try{['eduneers_owner_theme','gk-theme','eduneers_dashboard_theme','eduneers-theme'].forEach(function(k){localStorage.setItem(k,t)})}catch(e){}syncTheme()};
