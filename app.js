@@ -205,7 +205,7 @@ const state = {
 };
 /* التابات الحالية بس. أي تاب محفوظ قديم (زي reps) بيترحّل
    تلقائياً لتاب Eduneers Team، وهو الافتراضي. */
-const TAB_ORDER = ["trainees", "coordinators", "cadres", "team"];
+const TAB_ORDER = ["team", "trainees", "coordinators", "cadres"];
 const normalizeTab = (tab) => TAB_ORDER.includes(tab) ? tab : "team";
 
 /* ---------- زرار رجوع أندرويد (history) ----------
@@ -1313,7 +1313,7 @@ function renderTeamPerson(person, moveFocus = true) {
   $("teamPersonTitle").textContent = person.name;
   const phones = phoneNumbers(person.phone);
   $("teamContact").innerHTML = `
-    <div class="person-head big">${avatarHtml(person,84)}${person.photo ? `<a href="${esc(person.photo)}" target="_blank" rel="noreferrer">فتح الصورة الشخصية</a>` : ""}</div>
+    <div class="person-head big">${avatarHtml(person,84)}${person.photo ? `<a href="${esc(person.photo)}">فتح الصورة الشخصية</a>` : ""}</div>
     ${phones.length ? "" : '<p class="hint">مفيش رقم موبايل مسجل.</p>'}
     <dl class="kv">
       <dt>كان في جروب</dt><dd>Group ${esc(person.group || "غير معروف")}</dd>
