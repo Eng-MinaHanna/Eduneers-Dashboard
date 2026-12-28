@@ -33,13 +33,44 @@
 <link rel="stylesheet" href="styles.css?v=27">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="config.js?v=26"></script>
+<script>
+/* SSO بين دومينات Vercel: استقبال #sso= قبل ما التطبيق يشتغل،
+   تخزينه في مفتاح جلسة الداش بورد المعزول والمفتاح المشترك، ومسح
+   الهاش فوراً. وعلى Vercel من غير جلسة: تحويلة واحدة لصفحة SSO
+   المركزية (حارس حلقة ٥ دقايق) وبعدها تسجيل الدخول العادي.
+   GitHub زي ما هو: الجلسة المشتركة على نفس الدومين أصلاً. */
+(function(){try{
+ var backend=(window.EDUNEERS_DASHBOARD_CONFIG||{}).backendUrl||'';
+ try{var o=JSON.parse(localStorage.getItem('eduneers_backend_url_override')||'null');
+  if(o&&o.manual===true&&o.base===backend&&/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(String(o.url||'').trim()))backend=String(o.url).trim();}catch(e){}
+ var m=/(?:^|[#&])sso=([^&]+)/.exec(location.hash||'');
+ if(m){var token='';try{token=decodeURIComponent(m[1])}catch(e){}
+  if(token){localStorage.setItem('eduneers_dashboard_session',JSON.stringify({token:token,backend:backend}));
+   localStorage.setItem('eduneers_shared_session',token);
+   try{sessionStorage.removeItem('eduneers_sso_redirect_at')}catch(e){}}
+  history.replaceState(null,'',location.pathname+location.search);
+  if(token)return;}
+ if(!/\.vercel\.app$/.test(location.hostname))return;
+ var has=false;
+ try{var own=JSON.parse(localStorage.getItem('eduneers_dashboard_session')||'null');
+  has=!!(own&&own.token&&own.backend===backend)||!!localStorage.getItem('eduneers_shared_session');
+  if(!has){var fb=localStorage.getItem('eduneers_dashboard_id_token_fallback')||localStorage.getItem('eduneers_id_token_fallback');
+   if(fb){var p=JSON.parse(atob(fb.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
+    has=!!(p.exp&&p.exp*1000>Date.now()+30000);}}}catch(e){}
+ if(has)return;
+ var last=0;try{last=+sessionStorage.getItem('eduneers_sso_redirect_at')||0}catch(e){}
+ if(Date.now()-last<5*60*1000)return;
+ try{sessionStorage.setItem('eduneers_sso_redirect_at',String(Date.now()))}catch(e){}
+ location.replace('https://eduneers-grades.vercel.app/sso.html?return='+encodeURIComponent(location.href.split('#')[0]));
+}catch(e){}})();
+</script>
 </head>
 <body>
 <header class="topbar">
   <div class="brand">
     <div class="logo" aria-hidden="true">🧭</div>
     <div>
-      <h1>داش بورد Eduneers <span class="version-badge">v28</span></h1>
+      <h1>داش بورد Eduneers <span class="version-badge">v29</span></h1>
       <p>Eduneers Team والمتدربين والكوردينتور والكوادر — للمالك بس</p>
     </div>
   </div>
@@ -90,7 +121,7 @@
     <button id="sideThemeBtn" type="button"><span aria-hidden="true">🌓</span> تبديل الوضع الفاتح / الغامق</button>
     <button id="sideInstallBtn" type="button" hidden><span aria-hidden="true">📲</span> تثبيت على الشاشة الرئيسية</button>
   </div>
-  <p class="side-foot">داش بورد Eduneers — v28</p>
+  <p class="side-foot">داش بورد Eduneers — v29</p>
 </aside>
 
 <div id="loadBar" class="load-bar" hidden role="status" aria-live="polite">
@@ -298,11 +329,11 @@
 
   <p id="loading" class="loading" hidden>جاري التحميل…</p>
   <footer class="app-foot">
-    داش بورد Eduneers v28 — للمالك بس
+    داش بورد Eduneers v29 — للمالك بس
   </footer>
 </main>
 
-<script src="app.js?v=27"></script>
+<script src="app.js?v=29"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 <script defer src="motion.js?v=5"></script>
 </body>

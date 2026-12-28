@@ -1450,6 +1450,25 @@ $("deleteTeamConfirmBtn").addEventListener("click", async () => {
 if (backendUrl()) restoreOrLogin();
 else openSetup(false);
 
+/* روابط Vercel الشقيقة في القائمة الجانبية: الجلسة بتتبعت #sso=
+   وقت الضغط بس (مش مكتوبة في الصفحة) ولو فيه جلسة بس، وفي نفس
+   التاب. Eduneers Tools برّه: تفعيلها منفصل ومش بياخد الجلسة. */
+const SSO_VERCEL_HOSTS = new Set([
+  "eduneers-platform-mina-hannas-projects.vercel.app",
+  "eduneers-dashboard.vercel.app", "eduneers-dashboard-react.vercel.app",
+  "eduneers-grades.vercel.app", "eduneers-attendance.vercel.app",
+  "eduneers-owner.vercel.app"]);
+document.addEventListener("click", (e) => {
+  const a = e.target.closest && e.target.closest("a[href]");
+  if (!a) return;
+  let url; try { url = new URL(a.href); } catch (err) { return; }
+  if (!SSO_VERCEL_HOSTS.has(url.hostname) || url.hostname === location.hostname) return;
+  const token = state.sessionToken || readOwnSession() ||
+    localStorage.getItem(SHARED_SESSION_KEY);
+  if (token) a.href = url.origin + url.pathname + url.search +
+    "#sso=" + encodeURIComponent(token);
+}, true);
+
 /* قائمة المنصة الجانبية */
 const menuBtn = document.getElementById('menuBtn');
 if (menuBtn) {
