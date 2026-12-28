@@ -7,7 +7,7 @@
 <meta name="description" content="كل منصات وأدوات Eduneers في مكان واحد">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
-<script>(function(){var t=null;try{t=localStorage.getItem('eduneers_owner_theme')||localStorage.getItem('gk-theme')||localStorage.getItem('eduneers_dashboard_theme')||localStorage.getItem('eduneers-theme')}catch(e){}if(t!=='light'&&t!=='dark')t='dark';document.documentElement.dataset.theme=t;document.documentElement.style.background=t==='light'?'#f4f6fb':'#0c1118'})()</script>
+<script>(function(){var t=null;try{t=localStorage.getItem('eduneers_theme')||localStorage.getItem('eduneers_owner_theme')||localStorage.getItem('gk-theme')||localStorage.getItem('eduneers_dashboard_theme')||localStorage.getItem('eduneers-theme')}catch(e){}if(t!=='light'&&t!=='dark')t='dark';document.documentElement.dataset.theme=t;document.documentElement.style.background=t==='light'?'#f4f6fb':'#0c1118'})()</script>
 <style>
 :root,html[data-theme=light]{color-scheme:light;--bg:#f4f6fb;--panel:#fff;--panel2:#eef1f9;--text:#1c2333;--muted:#4b5870;--line:#d7deec;--topbar:rgba(255,255,255,.94);--shadow:0 2px 10px rgba(28,35,51,.07);--amber:#b45309;--focus:#b45309}
 html[data-theme=dark]{color-scheme:dark;--bg:#0c1118;--panel:#141c27;--panel2:#1b2637;--text:#e9eff5;--muted:#b7c6d8;--line:#263449;--topbar:rgba(15,22,34,.96);--shadow:0 2px 12px rgba(0,0,0,.3);--amber:#ffb020;--focus:#ffb020}
@@ -47,12 +47,12 @@ h2{font-size:20px;margin:26px 2px 12px}
 .badge.users{border-color:#0891b2;color:#0891b2}
 .badge.legacy{border-color:#f43f5e;color:#f43f5e}
 .card.owner,.card.legacy{opacity:.92}
-@media(max-width:640px){.grid{grid-template-columns:1fr}main{padding:16px 14px 48px}h1{font-size:22px}.sub{display:none}select{flex:1}}
+@media(max-width:640px){input{min-width:0}select{min-width:0}.topbar{padding:12px 14px}.grid{grid-template-columns:1fr}main{padding:16px 14px 48px}h1{font-size:22px}.sub{display:none}select{flex:1}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<header class="topbar"><div class="logo">⚡</div><div><h1>منصة Eduneers</h1><p class="sub">كل المنصات والأدوات في مكان واحد · v3</p></div>
+<header class="topbar"><div class="logo">⚡</div><div><h1>منصة Eduneers</h1><p class="sub">كل المنصات والأدوات في مكان واحد · v4</p></div>
 <button class="theme" id="theme" aria-label="تبديل المظهر">🌙</button></header>
 <main>
 <p class="warn">🔒 <b>الصفحة دي تجميع داخلي للمالك — ما تبعتهاش للكوادر أو الكوردينتور.</b>
@@ -112,7 +112,7 @@ q.addEventListener('input',stateChanged);cat.addEventListener('change',stateChan
 window.addEventListener('popstate',function(){if(pushed){pushed=false;q.value='';cat.value='';aud.value='';render()}});
 var themeBtn=document.getElementById('theme');
 function syncTheme(){themeBtn.textContent=document.documentElement.dataset.theme==='dark'?'☀️':'🌙'}
-themeBtn.onclick=function(){var t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;document.documentElement.style.background=t==='light'?'#f4f6fb':'#0c1118';try{['eduneers_owner_theme','gk-theme','eduneers_dashboard_theme','eduneers-theme'].forEach(function(k){localStorage.setItem(k,t)})}catch(e){}syncTheme()};
+themeBtn.onclick=function(){var t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;document.documentElement.style.background=t==='light'?'#f4f6fb':'#0c1118';try{['eduneers_theme','eduneers_owner_theme','gk-theme','eduneers_dashboard_theme','eduneers-theme'].forEach(function(k){localStorage.setItem(k,t)})}catch(e){}syncTheme()};
 syncTheme();render();
 </script>
 </body>
