@@ -179,21 +179,21 @@ h1{font-size:19px;font-weight:800}
 </style>
 </head>
 <body>
-<header class="topbar"><div class="logo" aria-hidden="true">E</div><div><h1>منصة Eduneers</h1><p class="sub">كل المنصات والأدوات في مكان واحد · v8 <span id="ssoState"></span></p></div>
-<button class="theme" id="menuBtn" aria-label="فتح قائمة روابط Vercel" aria-expanded="false">☰</button><button class="theme" id="theme" aria-label="تبديل المظهر">🌙</button></header>
+<header class="topbar"><div class="logo" aria-hidden="true">E</div><div><h1>منصة Eduneers</h1><p class="sub">كل المنصات والأدوات في مكان واحد · v9 <span id="ssoState"></span></p></div>
+<button class="theme" id="menuBtn" aria-label="فتح قائمة مواقع Eduneers" aria-expanded="false">☰</button><button class="theme" id="theme" aria-label="تبديل المظهر">🌙</button></header>
 <div class="vercel-overlay" id="vercelOverlay" hidden></div>
-<aside class="vercel-drawer" id="vercelDrawer" hidden aria-label="روابط Vercel">
-  <div class="vercel-drawer-head"><h2>▲ روابط Vercel</h2><button class="theme" id="vercelClose" aria-label="إغلاق القائمة">×</button></div>
-  <a class="vercel-link" href="https://eduneers-platform-mina-hannas-projects.vercel.app"><span aria-hidden="true">⚡</span> منصة Eduneers</a>
-  <a class="vercel-link" href="https://eduneers-dashboard.vercel.app"><span aria-hidden="true">🧭</span> داش بورد Eduneers</a>
-  <a class="vercel-link" href="https://eduneers-grades.vercel.app"><span aria-hidden="true">🎯</span> الدرجات</a>
-  <a class="vercel-link" href="https://eduneers-attendance.vercel.app"><span aria-hidden="true">✅</span> الحضور</a>
-  <a class="vercel-link" href="https://eduneers-owner.vercel.app"><span aria-hidden="true">👑</span> داشبورد المالك</a>
-  <a class="vercel-link" href="https://eduneers-tools.vercel.app"><span aria-hidden="true">🧮</span> Eduneers Tools</a>
+<aside class="vercel-drawer" id="vercelDrawer" hidden aria-label="مواقع Eduneers">
+  <div class="vercel-drawer-head"><h2>🔗 مواقع Eduneers</h2><button class="theme" id="vercelClose" aria-label="إغلاق القائمة">×</button></div>
+  <a class="vercel-link" href="https://eduneers-platform-mina-hannas-projects.vercel.app" data-gh="https://eng-minahanna.github.io/Eduneers-Dashboard/platform/"><span aria-hidden="true">⚡</span> منصة Eduneers</a>
+  <a class="vercel-link" href="https://eduneers-dashboard.vercel.app" data-gh="https://eng-minahanna.github.io/Eduneers-Dashboard/"><span aria-hidden="true">🧭</span> داش بورد Eduneers</a>
+  <a class="vercel-link" href="https://eduneers-grades.vercel.app" data-gh="https://eng-minahanna.github.io/Eduneers-Grades/"><span aria-hidden="true">🎯</span> الدرجات</a>
+  <a class="vercel-link" href="https://eduneers-attendance.vercel.app" data-gh="https://eng-minahanna.github.io/Eduneers-Attendance/"><span aria-hidden="true">✅</span> الحضور</a>
+  <a class="vercel-link" href="https://eduneers-owner.vercel.app" data-gh="https://eng-minahanna.github.io/Eduneers-Owner/"><span aria-hidden="true">👑</span> داشبورد المالك</a>
+  <a class="vercel-link" href="https://eduneers-tools.vercel.app" data-gh="https://eng-minahanna.github.io/Eduneers-Tools/"><span aria-hidden="true">🧮</span> Eduneers Tools</a>
 </aside>
 <main>
 <p class="warn">🔒 <b>الصفحة دي تجميع داخلي للمالك — ما تبعتهاش للكوادر أو الكوردينتور.</b>
-ابعت لكل دور رابطه بس: الكادر ← الحضور، الكوردينتور ← الدرجات + الحضور (تسجيل الدخول بيتنقل بين GitHub ودومينات Vercel بـSSO).
+ابعت لكل دور رابطه بس: الكادر ← الحضور، الكوردينتور ← الدرجات + الحضور (تسجيل الدخول بيتنقل بين المواقع بـSSO).
 الكروت المكتوب عليها «للمالك فقط» أو «للإدارة فقط» ما تتبعتش لحد من الكوادر/الكوردينتور.</p>
 <div class="controls">
 <input id="q" type="search" placeholder="ابحث عن منصة أو أداة…" aria-label="بحث">
@@ -218,9 +218,8 @@ var ITEMS=[
 {cat:'أدوات',icon:'🎨',name:'مانجر Bootstrap',aud:'owner',audLabel:'🔒 للمالك فقط — ما يتبعتش أبداً',desc:'نسخة جانبية من المانجر بثيم Soft UI.',gh:'https://eng-minahanna.github.io/Eduneers-Tools/manager-bootstrap/',vc:'https://eduneers-tools.vercel.app/manager-bootstrap/'}
 ];
 var q=document.getElementById('q'),cat=document.getElementById('cat'),aud=document.getElementById('aud'),sections=document.getElementById('sections'),count=document.getElementById('count'),empty=document.getElementById('empty');
-/* الزرار الأساسي دايماً على نفس الاستضافة: على GitHub الجلسة مشتركة بين
-   الدرجات/الحضور/المالك، وعلى Vercel كل دومين جلسة لوحده — فما ننقلش
-   المستخدم بين الاستضافتين من غير ما ياخد باله. */
+/* كل كارت له زرار واحد بس على نفس الاستضافة (2026-12-30): على GitHub
+   رابط GitHub بس، وعلى Vercel رابط Vercel بس — ما نشتتش المستخدم. */
 var onVercel=/\.vercel\.app$/.test(location.hostname);
 function norm(s){return s.toLowerCase().replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/[إأآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي')}
 function render(){
@@ -231,8 +230,7 @@ function render(){
   if(!cards.length)return;
   shown+=cards.length;
   html+='<h2>'+section+'</h2><div class="grid">'+cards.map(function(i){
-   var primary=onVercel?'<a class="btn primary" href="'+i.vc+'">فتح Vercel</a><a class="btn ghost" href="'+i.gh+'">GitHub</a>'
-                       :'<a class="btn primary" href="'+i.gh+'">فتح GitHub</a><a class="btn ghost" href="'+i.vc+'">Vercel</a>';
+   var primary='<a class="btn primary" href="'+(onVercel?i.vc:i.gh)+'">فتح</a>';
    return '<article class="card '+i.aud+'"><div class="icon">'+i.icon+'</div><h3>'+i.name+'</h3><span class="badge '+i.aud+'">'+i.audLabel+'</span><p>'+i.desc+'</p><div class="links">'+primary+'</div></article>';
   }).join('')+'</div>';
  });
@@ -264,6 +262,8 @@ document.addEventListener('click',function(e){
  if(token)a.href=target+'#sso='+encodeURIComponent(token);
  else a.href='https://eduneers-grades.vercel.app/sso.html?return='+encodeURIComponent(target);
 },true);
+/* درج القائمة على نفس الاستضافة بس: برّه Vercel الروابط بتتبدل لنسخ GitHub */
+if(!onVercel)document.querySelectorAll('#vercelDrawer a[data-gh]').forEach(function(a){a.href=a.getAttribute('data-gh')});
 var vDrawer=document.getElementById('vercelDrawer'),vOverlay=document.getElementById('vercelOverlay'),vMenu=document.getElementById('menuBtn');
 function setDrawer(open){vDrawer.hidden=!open;vOverlay.hidden=!open;vMenu.setAttribute('aria-expanded',open?'true':'false');document.body.style.overflow=open?'hidden':''}
 vMenu.onclick=function(){setDrawer(true)};
