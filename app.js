@@ -850,6 +850,7 @@ const TAB_IDS = { trainees: "tabTrainees",
   coordinators: "tabCoordinators", cadres: "tabCadres", team: "tabTeam" };
 function setTab(which, opts = {}) {
   which = normalizeTab(which);
+  if (!opts.nav && !navRestoring) closeSidebarDom();
   const prevTab = state.tab;
   state.tab = which;
   try { localStorage.setItem(TAB_KEY, which); } catch (e) {}

@@ -7,7 +7,7 @@
 <meta name="description" content="داش بورد المالك الخاصة: Eduneers Team والمتدربين والكوردينتور والكوادر.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="manifest" href="manifest.json?v=30">
+<link rel="manifest" href="manifest.json?v=31">
 <meta name="theme-color" id="themeColorMeta" content="#0c1118">
 <meta name="color-scheme" content="dark light">
 <script>
@@ -30,9 +30,9 @@
 </script>
 <style>html{background:#0c1118}html[data-theme="light"]{background:#f4f6fb}body{background:#0c1118;color:#e9eff5}html[data-theme="light"] body{background:#f4f6fb;color:#1c2333}</style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E🧭%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=30">
+<link rel="stylesheet" href="styles.css?v=31">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="config.js?v=30"></script>
+<script src="config.js?v=31"></script>
 <script>
 /* SSO بين دومينات Vercel: استقبال #sso= قبل ما التطبيق يشتغل،
    تخزينه في مفتاح جلسة الداش بورد المعزول والمفتاح المشترك، ومسح
@@ -70,16 +70,10 @@
   <div class="brand">
     <div class="logo" aria-hidden="true">E</div>
     <div>
-      <h1>داش بورد Eduneers <span class="version-badge">v30</span></h1>
+      <h1>داش بورد Eduneers <span class="version-badge">v31</span></h1>
       <p>Eduneers Team والمتدربين والكوردينتور والكوادر — للمالك بس</p>
     </div>
   </div>
-  <nav class="tabs tabs-container" role="tablist" id="mainTabs" aria-label="أقسام الداش بورد" hidden>
-    <button id="tabTeam" class="tab active" type="button" role="tab" aria-selected="true" aria-controls="teamPane">Eduneers Team</button>
-    <button id="tabTrainees" class="tab" type="button" role="tab" aria-selected="false" aria-controls="traineesPane">المتدربين</button>
-    <button id="tabCoordinators" class="tab" type="button" role="tab" aria-selected="false" aria-controls="coordinatorsPane">الكوردينتور</button>
-    <button id="tabCadres" class="tab" type="button" role="tab" aria-selected="false" aria-controls="cadresPane">الكوادر</button>
-  </nav>
   <div class="top-actions">
     <span id="userBadge" class="user-badge" hidden></span>
     <button id="menuBtn" class="btn ghost icon-btn" type="button" aria-label="فتح قائمة مواقع Eduneers" aria-controls="sidebar" aria-expanded="false">☰</button>
@@ -121,7 +115,7 @@
     <button id="sideThemeBtn" type="button"><span aria-hidden="true">🌓</span> تبديل الوضع الفاتح / الغامق</button>
     <button id="sideInstallBtn" type="button" hidden><span aria-hidden="true">📲</span> تثبيت على الشاشة الرئيسية</button>
   </div>
-  <p class="side-foot">داش بورد Eduneers — v30</p>
+  <p class="side-foot">داش بورد Eduneers — v31</p>
 </aside>
 
 <div id="loadBar" class="load-bar" hidden role="status" aria-live="polite">
@@ -130,6 +124,12 @@
 </div>
 
 <main>
+  <nav class="tabs tabs-container" role="tablist" id="mainTabs" aria-label="أقسام الداش بورد" hidden>
+    <button id="tabTeam" class="tab tab-item active" type="button" role="tab" aria-selected="true" aria-controls="teamPane" aria-label="Eduneers Team"><svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-6 9c0-3.3 2.7-6 6-6s6 2.7 6 6m3-9a4 4 0 0 0-2-7.5M18 14.3c2 .8 3 2.6 3 5.7"/></svg><span class="tab-label">الفريق</span></button>
+    <button id="tabTrainees" class="tab tab-item" type="button" role="tab" aria-selected="false" aria-controls="traineesPane" aria-label="المتدربين"><svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5L2 9Zm4 3v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg><span class="tab-label">المتدربين</span></button>
+    <button id="tabCoordinators" class="tab tab-item" type="button" role="tab" aria-selected="false" aria-controls="coordinatorsPane" aria-label="الكوردينتور"><svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm8 0a3.5 3.5 0 1 0 0-7M3 20c0-3 2.2-5 5-5s5 2 5 5m2-4.6c2.4.3 4 2 4 4.6"/></svg><span class="tab-label">الكوردينتور</span></button>
+    <button id="tabCadres" class="tab tab-item" type="button" role="tab" aria-selected="false" aria-controls="cadresPane" aria-label="الكوادر"><svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8L12 3Z"/></svg><span class="tab-label">الكوادر</span></button>
+  </nav>
   <!-- إعداد الـBackend أول مرة -->
   <section id="setupView" class="card center-card" hidden>
     <div class="big-emoji" aria-hidden="true">🔌</div>
@@ -329,11 +329,11 @@
 
   <p id="loading" class="loading" hidden>جاري التحميل…</p>
   <footer class="app-foot">
-    داش بورد Eduneers v30 — للمالك بس
+    داش بورد Eduneers v31 — للمالك بس
   </footer>
 </main>
 
-<script src="app.js?v=30"></script>
+<script src="app.js?v=31"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 <script defer src="motion.js?v=5"></script>
 </body>
