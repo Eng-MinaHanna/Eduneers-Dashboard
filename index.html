@@ -7,7 +7,7 @@
 <meta name="description" content="داش بورد المالك الخاصة: Eduneers Team والمتدربين والكوردينتور والكوادر.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="manifest" href="manifest.json?v=31">
+<link rel="manifest" href="manifest.json?v=32">
 <meta name="theme-color" id="themeColorMeta" content="#0c1118">
 <meta name="color-scheme" content="dark light">
 <script>
@@ -30,9 +30,9 @@
 </script>
 <style>html{background:#0c1118}html[data-theme="light"]{background:#f4f6fb}body{background:#0c1118;color:#e9eff5}html[data-theme="light"] body{background:#f4f6fb;color:#1c2333}</style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E🧭%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=31">
+<link rel="stylesheet" href="styles.css?v=32">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="config.js?v=31"></script>
+<script src="config.js?v=32"></script>
 <script>
 /* SSO بين دومينات Vercel: استقبال #sso= قبل ما التطبيق يشتغل،
    تخزينه في مفتاح جلسة الداش بورد المعزول والمفتاح المشترك، ومسح
@@ -70,7 +70,7 @@
   <div class="brand">
     <div class="logo" aria-hidden="true">E</div>
     <div>
-      <h1>داش بورد Eduneers <span class="version-badge">v31</span></h1>
+      <h1>داش بورد Eduneers <span class="version-badge">v32</span></h1>
       <p>Eduneers Team والمتدربين والكوردينتور والكوادر — للمالك بس</p>
     </div>
   </div>
@@ -88,23 +88,28 @@
 <aside id="sidebar" class="sidebar" hidden aria-label="مواقع Eduneers">
   <button id="sidebarClose" class="close-btn" type="button" aria-label="إغلاق القائمة">×</button>
   <div class="side-head"><div class="side-title">مواقع Eduneers</div></div>
-  <div class="side-section">
+  <div class="side-section" data-host="github">
     <div class="side-section-title">📷 قسم الحضور</div>
     <a href="https://eng-minahanna.github.io/Eduneers-Attendance/"><span aria-hidden="true">📷</span> موقع الحضور — QR والتسجيل اليدوي ولوحة الحضور</a>
   </div>
-  <div class="side-section">
+  <div class="side-section" data-host="github">
     <div class="side-section-title">🎯 قسم الدرجات والتقييم</div>
     <a href="https://eng-minahanna.github.io/Eduneers-Grades/"><span aria-hidden="true">📊</span> موقع الدرجات — اللوحة والمتميزين والشهادات</a>
   </div>
-  <div class="side-section">
+  <div class="side-section" data-host="github">
     <div class="side-section-title">⚙️ الإدارة العليا</div>
     <a href="https://eng-minahanna.github.io/Eduneers-Owner/"><span aria-hidden="true">👑</span> داشبورد المالك — المستخدمين والجروبات</a>
     <a href="https://eng-minahanna.github.io/Eduneers-Dashboard/" aria-current="page"><span aria-hidden="true">🧭</span> داش بورد Eduneers Team والمتدربين والكوردينتور والكوادر</a>
   </div>
-  <div class="side-section">
-    <div class="side-section-title">▲ روابط Vercel</div>
+  <div class="side-section" data-host="github">
+    <div class="side-section-title">⚡ المنصة والأدوات</div>
+    <a href="https://eng-minahanna.github.io/Eduneers-Dashboard/platform/"><span aria-hidden="true">⚡</span> منصة Eduneers</a>
+    <a href="https://eng-minahanna.github.io/Eduneers-Tools/"><span aria-hidden="true">🧮</span> Eduneers Tools</a>
+  </div>
+  <div class="side-section" data-host="vercel">
+    <div class="side-section-title">🔗 مواقع Eduneers</div>
     <a href="https://eduneers-platform-mina-hannas-projects.vercel.app"><span aria-hidden="true">⚡</span> منصة Eduneers</a>
-    <a href="https://eduneers-dashboard.vercel.app"><span aria-hidden="true">🧭</span> داش بورد Eduneers</a>
+    <a href="https://eduneers-dashboard.vercel.app" aria-current="page"><span aria-hidden="true">🧭</span> داش بورد Eduneers</a>
     <a href="https://eduneers-grades.vercel.app"><span aria-hidden="true">🎯</span> الدرجات</a>
     <a href="https://eduneers-attendance.vercel.app"><span aria-hidden="true">✅</span> الحضور</a>
     <a href="https://eduneers-owner.vercel.app"><span aria-hidden="true">👑</span> داشبورد المالك</a>
@@ -115,8 +120,16 @@
     <button id="sideThemeBtn" type="button"><span aria-hidden="true">🌓</span> تبديل الوضع الفاتح / الغامق</button>
     <button id="sideInstallBtn" type="button" hidden><span aria-hidden="true">📲</span> تثبيت على الشاشة الرئيسية</button>
   </div>
-  <p class="side-foot">داش بورد Eduneers — v31</p>
+  <p class="side-foot">داش بورد Eduneers — v32</p>
 </aside>
+<script>
+/* روابط القائمة على نفس الاستضافة بس (2026-12-30): على GitHub روابط
+   GitHub بس، وعلى Vercel روابط Vercel بس — ما نشتتش المستخدم بين
+   الاستضافتين. */
+(function(){var onVercel=/\.vercel\.app$/.test(location.hostname);
+document.querySelectorAll('#sidebar [data-host]').forEach(function(s){
+  s.hidden=(s.getAttribute('data-host')==='vercel')!==onVercel;});})();
+</script>
 
 <div id="loadBar" class="load-bar" hidden role="status" aria-live="polite">
   <div class="load-bar-track"><div id="loadBarFill" class="load-bar-fill"></div></div>
@@ -329,11 +342,11 @@
 
   <p id="loading" class="loading" hidden>جاري التحميل…</p>
   <footer class="app-foot">
-    داش بورد Eduneers v31 — للمالك بس
+    داش بورد Eduneers v32 — للمالك بس
   </footer>
 </main>
 
-<script src="app.js?v=31"></script>
+<script src="app.js?v=32"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 <script defer src="motion.js?v=5"></script>
 </body>
