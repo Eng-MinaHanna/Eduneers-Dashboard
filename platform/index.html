@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>منصة Eduneers</title>
 <meta name="description" content="كل منصات وأدوات Eduneers في مكان واحد">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2712%27 fill=%27%23171c26%27/%3E%3Ctext x=%2732%27 y=%2744%27 font-family=%27monospace%27 font-size=%2736%27 font-weight=%27700%27 fill=%27%23f2b04a%27 text-anchor=%27middle%27%3EE%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <script>(function(){var t=null;try{t=localStorage.getItem('eduneers_theme')||localStorage.getItem('eduneers_owner_theme')||localStorage.getItem('gk-theme')||localStorage.getItem('eduneers_dashboard_theme')||localStorage.getItem('eduneers-theme')}catch(e){}if(t!=='light'&&t!=='dark')t='dark';document.documentElement.dataset.theme=t;document.documentElement.style.background=t==='light'?'#f4f6fb':'#0c1118'})()</script>
@@ -176,23 +177,93 @@ html[data-theme="dark"] .tab.active{background:#242e3f!important;color:#fff!impo
 h1{font-size:19px;font-weight:800}
 @media(max-width:820px){.grid{grid-template-columns:1fr!important}}
 
+/* ===== Signature layer — Platform pilot v11 (2026-12-31) =====
+   Same Eduneers theme as the rest of the system; identity comes from
+   engineering micro-details, not a new palette: mono index ticks,
+   ruled section headers, squared radii, de-pilled tags, a start-edge
+   tick + arrow shift on hover, custom selection/scrollbar, and a
+   subtle cursor spotlight on fine-pointer desktops only.
+   No scroll-coupled motion; reduced-motion turns the spotlight off. */
+:root{--sig-mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,"Liberation Mono",monospace}
+html[data-theme="light"]{--sig-spot:rgba(154,74,8,.07);--sig-grid:rgba(23,28,38,.055)}
+html[data-theme="dark"]{--sig-spot:rgba(242,176,74,.09);--sig-grid:rgba(237,241,247,.055)}
+::selection{background:#9a4a08;color:#fff}
+html[data-theme="dark"] ::selection{background:#f2b04a;color:#1a1206}
+*{scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--line-strong);border:3px solid var(--bg);border-radius:2px}
+::-webkit-scrollbar-thumb:hover{background:var(--amber)}
+/* squared, instrument-like corners */
+.card{border-radius:10px!important}
+.btn,input,select,.vercel-link,.theme,.warn,.logo{border-radius:8px!important}
+.topbar{border-bottom:1px solid var(--line-strong)}
+/* de-pilled squared tags with a start tick */
+.badge,.version-badge{border-radius:4px!important;border-inline-start:3px solid currentColor;padding-inline-start:8px}
+.version-badge{font-family:var(--sig-mono);letter-spacing:.06em;border-inline-start-width:1px}
+/* ruled section headers with mono index */
+#sections{counter-reset:sig-sec}
+#sections>h2{counter-increment:sig-sec;display:flex;align-items:center;gap:12px}
+#sections>h2::before{content:counter(sig-sec,decimal-leading-zero);font-family:var(--sig-mono);
+  font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--amber);
+  border:1px solid var(--line-strong);border-radius:4px;padding:1px 7px;line-height:1.7}
+#sections>h2::after{content:"";flex:1;border-top:1px solid var(--line)}
+.count{font-family:inherit}
+/* cards: mono code tile on blueprint graph paper + corner index */
+.card .icon{font-family:var(--sig-mono);font-size:13px;font-weight:700;letter-spacing:.1em;
+  border:1px solid var(--line-strong);border-radius:8px!important;
+  background-color:var(--panel2)!important;
+  background-image:linear-gradient(var(--sig-grid) 1px,transparent 1px),
+    linear-gradient(90deg,var(--sig-grid) 1px,transparent 1px)!important;
+  background-size:9px 9px!important}
+.sig-idx{position:absolute;top:15px;inset-inline-end:16px;font-family:var(--sig-mono);
+  font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--faint)}
+/* the one memorable hover: start-edge tick grows, arrow shifts (RTL) */
+.card::after{content:"";position:absolute;inset-inline-start:0;top:14px;width:3px;height:28px;
+  background:var(--amber);transform:scaleY(0);transform-origin:top;
+  transition:transform .18s cubic-bezier(.22,1,.36,1)}
+.card:hover::after,.card:focus-within::after{transform:scaleY(1)}
+.sig-arrow{display:inline-block;transition:transform .18s cubic-bezier(.22,1,.36,1)}
+@media(hover:hover) and (pointer:fine){
+  .card:hover .sig-arrow,.btn.primary:hover .sig-arrow,.btn.primary:focus-visible .sig-arrow{transform:translateX(-4px)}
+}
+.vercel-link{border-inline-start:3px solid transparent}
+.vercel-link:hover,.vercel-link:focus-visible{border-inline-start-color:var(--amber)}
+.sig-code{font-family:var(--sig-mono);font-size:11px;font-weight:700;letter-spacing:.08em;
+  border:1px solid var(--line-strong);border-radius:4px;padding:2px 6px;color:var(--muted);flex:none}
+.warn{border-inline-start:4px solid var(--amber)}
+.empty svg{display:block;margin:0 auto 10px;color:var(--amber)}
+/* cursor spotlight: desktop fine pointer + motion allowed only */
+body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:0;
+  transition:opacity .45s ease;
+  background:radial-gradient(520px circle at var(--mx,50%) var(--my,18%),var(--sig-spot),transparent 65%)}
+main{position:relative;z-index:1}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  body.sig-spot::before{opacity:1}
+}
+@media(max-width:640px){.sub{display:block;font-size:12px}}
+@media(prefers-reduced-motion:reduce){
+  .card::after,.sig-arrow,body::before{transition:none!important}
+  body::before{display:none}
+}
+
 </style>
 </head>
 <body>
-<header class="topbar"><div class="logo" aria-hidden="true">E</div><div><h1>منصة Eduneers</h1><p class="sub">كل المنصات والأدوات في مكان واحد · v10 <span id="ssoState"></span></p></div>
+<header class="topbar"><div class="logo" aria-hidden="true">E</div><div><h1>منصة Eduneers</h1><p class="sub">كل المنصات والأدوات في مكان واحد · <span class="version-badge">v11</span> <span id="ssoState"></span></p></div>
 <button class="theme" id="menuBtn" aria-label="فتح قائمة مواقع Eduneers" aria-expanded="false">☰</button><button class="theme" id="theme" aria-label="تبديل المظهر">🌙</button></header>
 <div class="vercel-overlay" id="vercelOverlay" hidden></div>
 <aside class="vercel-drawer" id="vercelDrawer" hidden aria-label="مواقع Eduneers">
-  <div class="vercel-drawer-head"><h2>🔗 روابط المنظومة</h2><button class="theme" id="vercelClose" aria-label="إغلاق القائمة">×</button></div>
-  <a class="vercel-link" href="https://eduneers-platform-mina-hannas-projects.vercel.app" data-gh="https://eng-minahanna.github.io/Eduneers-Dashboard/platform/"><span aria-hidden="true">⚡</span> منصة Eduneers</a>
-  <a class="vercel-link" href="https://eduneers-dashboard.vercel.app" data-gh="https://eng-minahanna.github.io/Eduneers-Dashboard/"><span aria-hidden="true">🧭</span> داش بورد Eduneers</a>
-  <a class="vercel-link" href="https://eduneers-grades.vercel.app" data-gh="https://eng-minahanna.github.io/Eduneers-Grades/"><span aria-hidden="true">🎯</span> الدرجات</a>
-  <a class="vercel-link" href="https://eduneers-attendance.vercel.app" data-gh="https://eng-minahanna.github.io/Eduneers-Attendance/"><span aria-hidden="true">✅</span> الحضور</a>
-  <a class="vercel-link" href="https://eduneers-owner.vercel.app" data-gh="https://eng-minahanna.github.io/Eduneers-Owner/"><span aria-hidden="true">👑</span> داشبورد المالك</a>
-  <a class="vercel-link" href="https://eduneers-tools.vercel.app" data-gh="https://eng-minahanna.github.io/Eduneers-Tools/"><span aria-hidden="true">🧮</span> Eduneers Tools</a>
+  <div class="vercel-drawer-head"><h2>روابط المنظومة</h2><button class="theme" id="vercelClose" aria-label="إغلاق القائمة">×</button></div>
+  <a class="vercel-link" href="https://eduneers-platform-mina-hannas-projects.vercel.app" data-gh="https://eng-minahanna.github.io/Eduneers-Dashboard/platform/"><span class="sig-code" aria-hidden="true">PL</span> منصة Eduneers</a>
+  <a class="vercel-link" href="https://eduneers-dashboard.vercel.app" data-gh="https://eng-minahanna.github.io/Eduneers-Dashboard/"><span class="sig-code" aria-hidden="true">DB</span> داش بورد Eduneers</a>
+  <a class="vercel-link" href="https://eduneers-grades.vercel.app" data-gh="https://eng-minahanna.github.io/Eduneers-Grades/"><span class="sig-code" aria-hidden="true">GR</span> الدرجات</a>
+  <a class="vercel-link" href="https://eduneers-attendance.vercel.app" data-gh="https://eng-minahanna.github.io/Eduneers-Attendance/"><span class="sig-code" aria-hidden="true">AT</span> الحضور</a>
+  <a class="vercel-link" href="https://eduneers-owner.vercel.app" data-gh="https://eng-minahanna.github.io/Eduneers-Owner/"><span class="sig-code" aria-hidden="true">OW</span> داشبورد المالك</a>
+  <a class="vercel-link" href="https://eduneers-tools.vercel.app" data-gh="https://eng-minahanna.github.io/Eduneers-Tools/"><span class="sig-code" aria-hidden="true">TL</span> Eduneers Tools</a>
 </aside>
 <main>
-<p class="warn">🔒 <b>الصفحة دي تجميع داخلي للمالك — ما تبعتهاش للكوادر أو الكوردينتور.</b>
+<p class="warn"><b>الصفحة دي تجميع داخلي للمالك — ما تبعتهاش للكوادر أو الكوردينتور.</b>
 ابعت لكل دور رابطه بس: الكادر ← الحضور، الكوردينتور ← الدرجات + الحضور (تسجيل الدخول بيتنقل بين المواقع بـSSO).
 الكروت المكتوب عليها «للمالك فقط» أو «للإدارة فقط» ما تتبعتش لحد من الكوادر/الكوردينتور.</p>
 <div class="controls">
@@ -202,20 +273,20 @@ h1{font-size:19px;font-weight:800}
 </div>
 <p class="count" id="count"></p>
 <div id="sections"></div>
-<p class="empty" id="empty">مفيش نتائج مطابقة، جرّب كلمة تانية.</p>
+<p class="empty" id="empty"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8M8.5 11h5"/></svg>مفيش نتائج مطابقة، جرّب كلمة تانية.</p>
 </main>
 <script>
 var ITEMS=[
-{cat:'إدارة',icon:'📊',name:'داش بورد Eduneers',aud:'owner',audLabel:'🔒 للمالك فقط — ما يتبعتش',desc:'لوحة المالك: فريق Eduneers والمؤشرات والمتابعة.',gh:'https://eng-minahanna.github.io/Eduneers-Dashboard/',vc:'https://eduneers-dashboard.vercel.app'},
-{cat:'إدارة',icon:'⚛️',name:'الداش بورد React',aud:'owner',audLabel:'🔒 للمالك فقط — ما يتبعتش',desc:'نسخة React التجريبية بحركة أدفنسد.',gh:'https://eng-minahanna.github.io/Eduneers-Dashboard/react/',vc:'https://eduneers-dashboard-react.vercel.app'},
-{cat:'إدارة',icon:'👑',name:'داش بورد المالك',aud:'admin',audLabel:'👑 للإدارة فقط — ما يتبعتش للكوادر/الكوردينتور',desc:'إدارة المستخدمين والأدوار وسجل المراجعة.',gh:'https://eng-minahanna.github.io/Eduneers-Owner/',vc:'https://eduneers-owner.vercel.app'},
-{cat:'إدارة',icon:'🗂️',name:'Team Manager',aud:'owner',audLabel:'🔒 للمالك فقط — ما يتبعتش',desc:'مهام ومسؤوليات وأهداف فريق الإدارة.',gh:'https://eng-minahanna.github.io/Team-Manager-Responsibilities/',vc:'https://team-manager-responsibilities.vercel.app'},
-{cat:'درجات وحضور',icon:'🎯',name:'الدرجات',aud:'users',audLabel:'🎯 للكوردينتور والإدارة',desc:'درجات الطلاب والمتميزين والشهادات.',gh:'https://eng-minahanna.github.io/Eduneers-Grades/',vc:'https://eduneers-grades.vercel.app'},
-{cat:'درجات وحضور',icon:'✅',name:'الحضور',aud:'users',audLabel:'✅ للكوادر والكوردينتور والإدارة',desc:'تسجيل حضور المحاضرات والمتابعة.',gh:'https://eng-minahanna.github.io/Eduneers-Attendance/',vc:'https://eduneers-attendance.vercel.app'},
-{cat:'درجات وحضور',icon:'🕘',name:'نظام الحضور V1',aud:'legacy',audLabel:'🕘 نسخة قديمة داخلية — ما تتبعتش',desc:'النسخة الأولى المحدثة من نظام الحضور.',gh:'https://eng-minahanna.github.io/Eduneers-attendance-system-V1/',vc:'https://eduneers-attendance-system-v1.vercel.app'},
-{cat:'أدوات',icon:'🧮',name:'Eduneers Tools',aud:'users',audLabel:'🧮 بتفعيل من المالك بس',desc:'حاسبات التصميم الكهربائي وتعلم وتذكر.',gh:'https://eng-minahanna.github.io/Eduneers-Tools/',vc:'https://eduneers-tools.vercel.app'},
-{cat:'أدوات',icon:'🔑',name:'مانجر التفعيلات',aud:'owner',audLabel:'🔒 للمالك فقط — ما يتبعتش أبداً',desc:'إدارة تفعيلات Eduneers Tools وإلغائها.',gh:'https://eng-minahanna.github.io/Eduneers-Tools/manager/',vc:'https://eduneers-tools.vercel.app/manager/'},
-{cat:'أدوات',icon:'🎨',name:'مانجر Bootstrap',aud:'owner',audLabel:'🔒 للمالك فقط — ما يتبعتش أبداً',desc:'نسخة جانبية من المانجر بثيم Soft UI.',gh:'https://eng-minahanna.github.io/Eduneers-Tools/manager-bootstrap/',vc:'https://eduneers-tools.vercel.app/manager-bootstrap/'}
+{cat:'إدارة',icon:'DB',name:'داش بورد Eduneers',aud:'owner',audLabel:'للمالك فقط — ما يتبعتش',desc:'لوحة المالك: فريق Eduneers والمؤشرات والمتابعة.',gh:'https://eng-minahanna.github.io/Eduneers-Dashboard/',vc:'https://eduneers-dashboard.vercel.app'},
+{cat:'إدارة',icon:'RX',name:'الداش بورد React',aud:'owner',audLabel:'للمالك فقط — ما يتبعتش',desc:'نسخة React التجريبية بحركة أدفنسد.',gh:'https://eng-minahanna.github.io/Eduneers-Dashboard/react/',vc:'https://eduneers-dashboard-react.vercel.app'},
+{cat:'إدارة',icon:'OW',name:'داش بورد المالك',aud:'admin',audLabel:'للإدارة فقط — ما يتبعتش للكوادر/الكوردينتور',desc:'إدارة المستخدمين والأدوار وسجل المراجعة.',gh:'https://eng-minahanna.github.io/Eduneers-Owner/',vc:'https://eduneers-owner.vercel.app'},
+{cat:'إدارة',icon:'TM',name:'Team Manager',aud:'owner',audLabel:'للمالك فقط — ما يتبعتش',desc:'مهام ومسؤوليات وأهداف فريق الإدارة.',gh:'https://eng-minahanna.github.io/Team-Manager-Responsibilities/',vc:'https://team-manager-responsibilities.vercel.app'},
+{cat:'درجات وحضور',icon:'GR',name:'الدرجات',aud:'users',audLabel:'للكوردينتور والإدارة',desc:'درجات الطلاب والمتميزين والشهادات.',gh:'https://eng-minahanna.github.io/Eduneers-Grades/',vc:'https://eduneers-grades.vercel.app'},
+{cat:'درجات وحضور',icon:'AT',name:'الحضور',aud:'users',audLabel:'للكوادر والكوردينتور والإدارة',desc:'تسجيل حضور المحاضرات والمتابعة.',gh:'https://eng-minahanna.github.io/Eduneers-Attendance/',vc:'https://eduneers-attendance.vercel.app'},
+{cat:'درجات وحضور',icon:'V1',name:'نظام الحضور V1',aud:'legacy',audLabel:'نسخة قديمة داخلية — ما تتبعتش',desc:'النسخة الأولى المحدثة من نظام الحضور.',gh:'https://eng-minahanna.github.io/Eduneers-attendance-system-V1/',vc:'https://eduneers-attendance-system-v1.vercel.app'},
+{cat:'أدوات',icon:'TL',name:'Eduneers Tools',aud:'users',audLabel:'بتفعيل من المالك بس',desc:'حاسبات التصميم الكهربائي وتعلم وتذكر.',gh:'https://eng-minahanna.github.io/Eduneers-Tools/',vc:'https://eduneers-tools.vercel.app'},
+{cat:'أدوات',icon:'AC',name:'مانجر التفعيلات',aud:'owner',audLabel:'للمالك فقط — ما يتبعتش أبداً',desc:'إدارة تفعيلات Eduneers Tools وإلغائها.',gh:'https://eng-minahanna.github.io/Eduneers-Tools/manager/',vc:'https://eduneers-tools.vercel.app/manager/'},
+{cat:'أدوات',icon:'BS',name:'مانجر Bootstrap',aud:'owner',audLabel:'للمالك فقط — ما يتبعتش أبداً',desc:'نسخة جانبية من المانجر بثيم Soft UI.',gh:'https://eng-minahanna.github.io/Eduneers-Tools/manager-bootstrap/',vc:'https://eduneers-tools.vercel.app/manager-bootstrap/'}
 ];
 var q=document.getElementById('q'),cat=document.getElementById('cat'),aud=document.getElementById('aud'),sections=document.getElementById('sections'),count=document.getElementById('count'),empty=document.getElementById('empty');
 /* كل كارت له زرار واحد بس على نفس الاستضافة (2026-12-30): على GitHub
@@ -229,9 +300,9 @@ function render(){
   var cards=ITEMS.filter(function(i){return i.cat===section&&(!a||i.aud===a)&&(!query||norm(i.name+' '+i.desc+' '+i.audLabel).indexOf(query)>-1)});
   if(!cards.length)return;
   shown+=cards.length;
-  html+='<h2>'+section+'</h2><div class="grid">'+cards.map(function(i){
-   var primary='<a class="btn primary" href="'+(onVercel?i.vc:i.gh)+'">فتح</a>';
-   return '<article class="card '+i.aud+'"><div class="icon">'+i.icon+'</div><h3>'+i.name+'</h3><span class="badge '+i.aud+'">'+i.audLabel+'</span><p>'+i.desc+'</p><div class="links">'+primary+'</div></article>';
+  html+='<h2>'+section+'</h2><div class="grid">'+cards.map(function(i,idx){
+   var primary='<a class="btn primary" href="'+(onVercel?i.vc:i.gh)+'">فتح <span class="sig-arrow" aria-hidden="true">\u2190</span></a>';
+   return '<article class="card '+i.aud+'"><span class="sig-idx" aria-hidden="true">'+String(idx+1).padStart(2,'0')+'</span><div class="icon" aria-hidden="true">'+i.icon+'</div><h3>'+i.name+'</h3><span class="badge '+i.aud+'">'+i.audLabel+'</span><p>'+i.desc+'</p><div class="links">'+primary+'</div></article>';
   }).join('')+'</div>';
  });
  sections.innerHTML=html;empty.style.display=shown?'none':'block';
@@ -270,6 +341,21 @@ vMenu.onclick=function(){setDrawer(true)};
 document.getElementById('vercelClose').onclick=function(){setDrawer(false)};
 vOverlay.onclick=function(){setDrawer(false)};
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!vDrawer.hidden)setDrawer(false)});
+
+/* إضاءة مؤشر خفيفة لسطح المكتب بس (v11): pointer:fine ومن غير
+   تقليل حركة، وبتتحدث بـrAF من غير ما تمس السكرول أو الروابط. */
+(function(){try{
+ if(!window.matchMedia('(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)').matches)return;
+ var raf=0,x=0,y=0;
+ document.addEventListener('pointermove',function(e){x=e.clientX;y=e.clientY;
+  if(raf)return;
+  raf=requestAnimationFrame(function(){raf=0;
+   document.body.style.setProperty('--mx',x+'px');
+   document.body.style.setProperty('--my',y+'px');
+   document.body.classList.add('sig-spot')})},{passive:true});
+ document.documentElement.addEventListener('pointerleave',function(){
+  document.body.classList.remove('sig-spot')});
+}catch(e){}})();
 </script>
 </body>
 </html>
