@@ -60,7 +60,7 @@ function loadFail(text, seq) {
 }
 const LOAD_LABELS = {
   login: 'تسجيل الدخول', me: 'التأكد من حسابك', logout: 'تسجيل الخروج',
-  dashSetLink: 'حفظ ربط الشيت',
+  dashSetLink: 'حفظ ربط الشيت', dashLinks: 'استقبال روابط الشيتات من الخادم',
   dashTeam: 'تحميل Eduneers Team من الشيت', dashTeamSave: 'حفظ المتقدم في الشيت',
   dashTeamDelete: 'حذف المتقدم من الشيت',
 };
@@ -69,7 +69,7 @@ const LOAD_LABELS = {
    وتسجيل الخروج المحلي. اللي طلبه بنفسه (حفظ/حذف/إضافة/
    ربط شيت/تحديث يدوي/تسجيل دخول) بس هو اللي يظهر له
    شريط التقدم لحد «تم» أو الخطأ. */
-const SILENT_ACTIONS = new Set(['me', 'dashTeam', 'dashTeamPhoto', 'logout']);
+const SILENT_ACTIONS = new Set(['me', 'dashTeam', 'dashTeamPhoto', 'dashLinks', 'logout']);
 async function api(action, payload = {}, opts = {}) {
   const label = LOAD_LABELS[action] || action;
   const visible = opts.show === true ||
@@ -196,7 +196,7 @@ window.addEventListener("appinstalled", () => {
 const $ = (id) => document.getElementById(id);
 const state = {
   idToken: null, sessionToken: null, me: null,
-  links: { trainees: {}, staff: "" },
+  links: { trainees: {}, staff: "" }, linksFromServer: false, linksStaleBackend: false,
   team: [], teamLoaded: false, teamLoading: false,
   currentTeamGroup: null, currentTeamRow: null,
   teamSummary: null, teamError: "", ownSession: false,
@@ -720,6 +720,7 @@ function forceOut(message) {
   clearCache();
   state.me = null;
   state.links = { trainees: {}, staff: "" };
+  state.linksFromServer = false; state.linksStaleBackend = false;
   state.team = [];
   state.teamLoaded = false;
   state.teamSummary = null;
@@ -818,6 +819,7 @@ async function logout() {
   clearCache();
   state.me = null;
   state.links = { trainees: {}, staff: "" };
+  state.linksFromServer = false; state.linksStaleBackend = false;
   state.team = [];
   state.teamLoaded = false;
   state.teamSummary = null;
@@ -842,7 +844,7 @@ function enterApp(opts = {}) {
   renderGroupBlocks();
   syncLinkInputs();
   renderKpis();
-  if (!opts.skipLoad) loadTeam();
+  if (!opts.skipLoad) { loadTeam(); loadLinks(); }
 }
 
 /* ---------- التابات ---------- */
@@ -888,13 +890,17 @@ $("mainTabs").addEventListener("keydown", (e) => {
   if (next) { e.preventDefault(); setTab(next); $(TAB_IDS[next]).focus(); }
 });
 
-/* تحديث تابات المتدربين/الكوردينتور/الكوادر: إعادة عرض من
-   آخر ربط محفوظ، من غير أي تحميل بيانات إضافي. */
-function refreshPlaceholderTabs() {
+/* تحديث تابات المتدربين/الكوردينتور/الكوادر: استقبال فعلي
+   لروابط الشيتات المحفوظة من الخادم (dashLinks)، مش إعادة عرض
+   محلية. قبل كده الزرار كان بيقول «اتحدّث» من غير ما يبعت أو
+   يستقبل حاجة، فالربط المحفوظ ما كانش بيظهر أبداً. */
+async function refreshPlaceholderTabs() {
+  const ok = await loadLinks(true);
   renderGroupBlocks();
   syncLinkInputs();
   renderKpis();
-  showOk("اتحدّث العرض ✅");
+  if (ok) showOk("وصلت روابط الشيتات المحفوظة من الخادم ✅");
+  else if (state.linksStaleBackend) showError(LINKS_STALE_MSG, refreshPlaceholderTabs);
 }
 $("refreshTraineesBtn").addEventListener("click", refreshPlaceholderTabs);
 $("refreshCoordBtn").addEventListener("click", refreshPlaceholderTabs);
@@ -922,15 +928,19 @@ function renderKpis() {
     (letter) => !!((state.links.trainees || {})[letter])).length;
   set("kpiGroups", linkedGroups + " من 26");
   set("kpiStaff", "شيت الكوردينتور/الكوادر: " +
-    (state.links.staff ? "مربوط" : "لسه ما اتوصلش"));
+    (state.links.staff ? "مربوط"
+      : state.linksFromServer ? "لسه ما اتوصلش"
+      : "لسه ما وصلش تأكيد الربط من الخادم"));
   if (state.teamLoaded) {
     set("kpiTeam", String(state.team.length));
     set("kpiTeamSub", "متقدم من " +
       new Set(state.team.map((p) => p.group || "?")).size + " جروب سابق");
   } else if (state.teamSummary) {
     set("kpiTeam", String(state.teamSummary.total));
-    set("kpiTeamSub", "متقدم من " +
-      Object.keys(state.teamSummary.groups || {}).length + " جروب سابق");
+    set("kpiTeamSub", state.teamError
+      ? "آخر أرقام محفوظة — التحديث من الخادم فشل، دوس إعادة المحاولة"
+      : "متقدم من " +
+        Object.keys(state.teamSummary.groups || {}).length + " جروب سابق");
   } else {
     set("kpiTeam", "—");
     set("kpiTeamSub", state.teamError ? "شوف رسالة الخطأ فوق" : "جاري التحميل من الخادم…");
@@ -1065,28 +1075,95 @@ $("traineeBackBtn").addEventListener("click", () => {
 });
 
 function syncLinkInputs() {
-  $("staffSheetUrlCoord").value = state.links.staff || "";
-  $("staffSheetUrlCadre").value = state.links.staff || "";
+  /* ما نمسحش لينك لسه بيتكتب وما اتحفظش: التحديث الخلفي كان
+     بيكتب فوق خانة الإدخال اللي مينا واقف عليها. */
+  ["staffSheetUrlCoord", "staffSheetUrlCadre"].forEach((id) => {
+    if (document.activeElement !== $(id)) $(id).value = state.links.staff || "";
+  });
   const status = state.links.staff
     ? "الشيت مربوط — مستني نشوف شكل أعمدته ونفعّل الكوردينتور والكوادر."
-    : "لسه الشيت ما اتوصلش.";
+    : state.linksFromServer ? "لسه الشيت ما اتوصلش."
+    : "لسه ما وصلش تأكيد الربط من الخادم.";
   $("staffStatusCoord").textContent = status;
   $("staffStatusCadre").textContent = status;
   if (state.currentTraineeGroup && !$("traineeDetail").hidden) {
-    openTraineeGroup(state.currentTraineeGroup);
+    const linked = (state.links.trainees || {})[state.currentTraineeGroup] || "";
+    if (document.activeElement !== $("traineeSheetUrl"))
+      $("traineeSheetUrl").value = linked;
+    $("traineeStatus").innerHTML = linked
+      ? '<span class="status-pill wait">الشيت مربوط — مستني نشوف شكل الأعمدة ونفعّل البيانات</span>'
+      : state.linksFromServer
+        ? "لسه الشيت ما اتوصلش للجروب ده. الصق لينكه لما يجهز."
+        : "لسه ما وصلش تأكيد الربط من الخادم للجروب ده.";
+  }
+  renderLinksState();
+}
+const LINKS_STALE_MSG =
+  "الخادم اللي شغال دلوقتي لسه على نسخة ما بترجعش روابط الشيتات " +
+  "المحفوظة، فتابات المتدربين والكوردينتور والكوادر مش هتستقبل " +
+  "الربط حتى لو اتحفظ. الحل: الصق ملف Code.gs الجديد في Apps Script، " +
+  "وبعدين Deploy ← Manage deployments ← New version على نفس النشر، " +
+  "وارجع دوس «تحديث» هنا.";
+function renderLinksState() {
+  document.querySelectorAll("[data-links-state]").forEach((el) => {
+    el.hidden = state.linksFromServer && !state.linksStaleBackend;
+    el.textContent = state.linksStaleBackend ? LINKS_STALE_MSG
+      : "لسه بنستقبل روابط الشيتات المحفوظة من الخادم…";
+  });
+}
+function applyLinks(links) {
+  if (!links || typeof links !== "object") return false;
+  state.links = {
+    trainees: links.trainees && typeof links.trainees === "object" ? links.trainees : {},
+    staff: links.staff || "",
+  };
+  state.linksFromServer = true;
+  state.linksStaleBackend = false;
+  saveSummary();
+  renderGroupBlocks();
+  syncLinkInputs();
+  renderKpis();
+  return true;
+}
+/* استقبال روابط الشيتات المحفوظة من الخادم. الخادم القديم ما
+   يعرفش dashLinks أصلاً (unknown_action) فبنعلّم الحالة ونعرض
+   خطوة الحل بدل ما نظهر «لسه ما اتوصلش» كأن مفيش ربط محفوظ. */
+async function loadLinks(manual = false) {
+  try {
+    const data = await api("dashLinks", {}, { show: manual });
+    return applyLinks(data.links);
+  } catch (e) {
+    if (isAccountGone(e)) { forceOut(loginErrorMessage(e)); return false; }
+    if (e.code === "unknown_action") {
+      if (!state.linksFromServer) state.linksStaleBackend = true;
+      renderLinksState(); renderKpis();
+      return false;
+    }
+    if (manual) showError(dataErrorMessage(e, "روابط الشيتات"), () => loadLinks(true));
+    return false;
   }
 }
 
 async function saveLink(payload, okText) {
+  const url = String(payload.url || "").trim();
+  if (url && !/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+/.test(url)) {
+    showError("الصق رابط Google Sheets كامل بيبدأ بـ https://docs.google.com/spreadsheets/d/ أو سيبه فاضي لفك الربط.");
+    return;
+  }
+  if (!url && !window.confirm("الخانة فاضية، فالحفظ هيفك ربط الشيت الحالي. متأكد؟")) return;
   try {
-    const data = await api("dashSetLink", payload);
-    if (data.links) state.links = data.links;
-    saveSummary();
-    renderGroupBlocks();
-    syncLinkInputs();
-    renderKpis();
+    const data = await api("dashSetLink", { ...payload, url });
+    if (!applyLinks(data.links)) {
+      /* الحفظ وصل بس الرد ما رجعش بالروابط: نطلبها صراحة بدل
+         ما نظهر حالة قديمة. */
+      await loadLinks();
+      renderGroupBlocks(); syncLinkInputs(); renderKpis();
+    }
     showOk(okText);
-  } catch (err) { showError(err.message); }
+  } catch (err) {
+    showError(err.code === "unknown_action" ? LINKS_STALE_MSG : err.message,
+      () => saveLink(payload, okText));
+  }
 }
 $("saveTraineeLinkBtn").addEventListener("click", () =>
   saveLink({ kind: "trainee", letter: state.currentTraineeGroup,
@@ -1129,24 +1206,34 @@ async function loadTeam(manual = false) {
   try {
     const data = await api("dashTeam", {}, { show: manual });
     state.teamError = "";
+    if (manual) showError("");
     applyTeamData(data);
+    return true;
   } catch (e) {
-    if (isAccountGone(e)) { forceOut(loginErrorMessage(e)); return; }
+    if (isAccountGone(e)) { forceOut(loginErrorMessage(e)); return false; }
     if (e.code === "forbidden") {
       $("deniedText").textContent = e.message;
       show("deniedView");
-      return;
+      return false;
     }
-    if (!manual && (state.teamLoaded || state.teamSummary) &&
-        e.code !== "unknown_action") return;
+    /* ما نبلعش الفشل بصمت حتى لو فيه ملخص محفوظ: الملخص كان
+       بيظهر كبلوكات ميتة من غير أي رسالة، فتبان البيانات مش
+       بتوصل. بنخلي آخر أرقام ظاهرة ومعاها الخطأ وإعادة المحاولة. */
     state.teamError = dataErrorMessage(e, "Eduneers Team");
     renderTeamGroups(state.teamError);
     renderKpis();
     showError(state.teamError, () => loadTeam(true));
+    return false;
   } finally { state.teamLoading = false; }
 }
 $("refreshTeamBtn").addEventListener("click", () => loadTeam(true));
 function applyTeamData(data) {
+  if (data.links) applyLinks(data.links);
+  else if (!state.linksFromServer) {
+    /* رد فريق من غير روابط = خادم قديم لسه ما اتحدثش. */
+    state.linksStaleBackend = true;
+    renderLinksState(); renderKpis();
+  }
   if (Array.isArray(data.team)) {
     state.team = data.team;
     state.teamLoaded = true;
@@ -1179,14 +1266,19 @@ function renderTeamGroups(errorText) {
     ? `(${state.team.length} متقدم)`
     : state.teamSummary ? `(${state.teamSummary.total} متقدم)` : "";
   $("teamEmpty").hidden = !(state.teamLoaded && !state.team.length);
-  if (!state.teamLoaded && state.teamSummary && !errorText) {
-    grid.innerHTML = Object.entries(state.teamSummary.groups || {})
+  if (!state.teamLoaded && state.teamSummary) {
+    grid.innerHTML = (errorText
+      ? '<p class="empty-note">' + esc(errorText) + ' ' +
+        '<button class="btn ghost" type="button" id="teamRetryBtn">إعادة المحاولة</button></p>'
+      : "") + Object.entries(state.teamSummary.groups || {})
       .sort((a, b) => a[0].localeCompare(b[0]))
       .map(([g, info]) => `
         <div class="block" aria-hidden="true">
           <h3>Group ${esc(g)}</h3>
           <div class="sub">${info.count} متقدم<br>من الأوائل: ${info.top10}</div>
         </div>`).join("");
+    const retry0 = $("teamRetryBtn");
+    if (retry0) retry0.addEventListener("click", () => loadTeam(true));
     return;
   }
   if (!state.teamLoaded) {
